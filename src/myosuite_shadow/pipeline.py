@@ -38,7 +38,6 @@ from typing import Any, Literal, Protocol
 
 import mujoco
 import numpy as np
-from myo_sim.physics.fatigue import CumulativeFatigue
 from myosuite.biomechanics.static_optimization import (
     StaticOptimizationConfig,
     StaticOptimizationResult,
@@ -63,6 +62,9 @@ from myosuite_shadow.log import (
     model_sha256,
     replay_operations,
 )
+
+require_myo_sim()
+from myo_sim.physics.fatigue import CumulativeFatigue  # noqa: E402
 
 FatigueParams = tuple[tuple[str, float, float, float], ...]
 

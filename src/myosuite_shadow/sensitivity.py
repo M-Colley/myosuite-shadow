@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from myo_sim.physics.fatigue import CumulativeFatigue
 
+from myosuite_shadow._myo_sim import require_myo_sim
 from myosuite_shadow.calibration import scale_strength
 from myosuite_shadow.flags import Flag
 from myosuite_shadow.log import read_session
@@ -29,6 +29,9 @@ from myosuite_shadow.pipeline import (
     configure_optimizer,
 )
 from myosuite_shadow.validation import sample_at
+
+require_myo_sim()
+from myo_sim.physics.fatigue import CumulativeFatigue  # noqa: E402
 
 
 @dataclass(frozen=True)

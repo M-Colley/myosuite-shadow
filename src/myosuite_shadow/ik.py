@@ -29,7 +29,6 @@ from dataclasses import dataclass
 
 import mujoco
 import numpy as np
-from myo_sim.physics.joint_coupling import JointCouplings, project_joint_couplings
 
 from myosuite_shadow._myo_sim import (
     GH_SOCKET_PREFIXES,
@@ -37,6 +36,13 @@ from myosuite_shadow._myo_sim import (
     require_myo_sim,
 )
 from myosuite_shadow.flags import Flag
+
+require_myo_sim()
+
+from myo_sim.physics.joint_coupling import (  # noqa: E402
+    JointCouplings,
+    project_joint_couplings,
+)
 
 _FIRST_FRAME_POSTURE = 1e-4  # resolves redundancy only; no continuity prior yet
 _FRAME_ATTR = {

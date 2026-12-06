@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import mujoco
 import numpy as np
-from myo_sim.physics.gh_kinematics import holzbaur_to_gh_quat
-from myo_sim.physics.joint_coupling import JointCouplings, project_joint_couplings
 
 from myosuite_shadow._myo_sim import require_myo_sim
+
+require_myo_sim()
+
+from myo_sim.physics.gh_kinematics import holzbaur_to_gh_quat  # noqa: E402
+from myo_sim.physics.joint_coupling import (  # noqa: E402
+    JointCouplings,
+    project_joint_couplings,
+)
 
 # Interior physiological Holzbaur shoulder angles [elv_angle, shoulder_elv,
 # shoulder_rot] in radians for 3-DOF glenohumeral reaching on gh_joint_{r,l}.
