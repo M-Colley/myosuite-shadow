@@ -3,7 +3,7 @@
 Chains MyoSuite's live joint kinematics
 (:class:`~myosuite.biomechanics.streaming_kinematics.StreamingKinematics`), static
 optimization (:class:`~myosuite.biomechanics.static_optimization.StaticOptimizer`) and
-3CC-r fatigue (:class:`~myosuite.core.muscle_conditions.CumulativeFatigue`)::
+3CC-r fatigue (:class:`~myo_sim.physics.fatigue.CumulativeFatigue`)::
 
     meta = {"participant": "P07"}
     with ShadowModel(model, log_dir="logs/P07", metadata=meta) as shadow:
@@ -38,6 +38,7 @@ from typing import Any, Literal, Protocol
 
 import mujoco
 import numpy as np
+from myo_sim.physics.fatigue import CumulativeFatigue
 from myosuite.biomechanics.static_optimization import (
     StaticOptimizationConfig,
     StaticOptimizationResult,
@@ -48,11 +49,11 @@ from myosuite.biomechanics.streaming_kinematics import (
     StreamingKinematics,
 )
 
-try:
-    from myo_sim.physics.fatigue import CumulativeFatigue
-except ImportError:
-    from myosuite.core.muscle_conditions import CumulativeFatigue
-
+from myosuite_shadow._myo_sim import (
+    GH_SOCKET_PREFIXES,
+    GIRDLE_SPRING_PREFIXES,
+    require_myo_sim,
+)
 from myosuite_shadow.clock import now
 from myosuite_shadow.flags import Flag
 from myosuite_shadow.log import (
@@ -64,6 +65,52 @@ from myosuite_shadow.log import (
 )
 
 FatigueParams = tuple[tuple[str, float, float, float], ...]
+
+# Scale factor relaxing passive ligamentous/scapulothoracic girdle reserves
+# (sternoclavicular_r1_*, acromioclavicular_*) relative to prime-mover DOFs.
+_GIRDLE_RESERVE_SCALE = 10.0
+
+
+def configure_optimizer(
+    model: mujoco.MjModel,
+    config: StaticOptimizationConfig | None = None,
+) -> tuple[StaticOptimizer, np.ndarray, np.ndarray]:
+    """Build a :class:`StaticOptimizer` configured for ``myo_sim >= 0.3.0`` DOFs.
+
+    Glenohumeral socket-translation slides (``gh_ap_*``, ``gh_si_*``, ``gh_ml_*``)
+    carry unpenalized glenoid bone reactions, and passive internal scapuloclavicular
+    girdle coordinates (``sternoclavicular_r1_*``, ``acromioclavicular_*``) receive
+    relaxed reserve compliance when default ``reserve_optimal_force`` scaling is used.
+
+    Returns:
+        ``(optimizer, free_mask, reaction_mask)`` where ``free_mask`` marks floating
+        root DOFs and ``reaction_mask`` marks floating-root, glenoid-socket, and
+        passive-girdle DOFs excluded from ``Flag.CAPACITY_EXCEEDED``.
+    """
+    require_myo_sim()
+    opt = StaticOptimizer(model, config)
+    free = np.zeros(model.nv, dtype=bool)
+    for j in np.flatnonzero(model.jnt_type == mujoco.mjtJoint.mjJNT_FREE):
+        free[model.jnt_dofadr[j] : model.jnt_dofadr[j] + 6] = True
+
+    gh_socket = np.zeros(model.nv, dtype=bool)
+    girdle = np.zeros(model.nv, dtype=bool)
+    for dof in range(model.nv):
+        jname = model.joint(int(model.dof_jntid[dof])).name or ""
+        if jname.startswith(GH_SOCKET_PREFIXES):
+            gh_socket[dof] = True
+        elif jname.startswith(GIRDLE_SPRING_PREFIXES):
+            girdle[dof] = True
+
+    if gh_socket.any():
+        opt._reserve_weight[gh_socket] = 0.0
+    if (config is None or config.reserve_optimal_force is None) and girdle.any():
+        opt._optimal_force[girdle] *= _GIRDLE_RESERVE_SCALE
+        opt.config = dataclasses.replace(
+            opt.config,
+            reserve_optimal_force=tuple(opt._optimal_force.tolist()),
+        )
+    return opt, free, free | gh_socket | girdle
 
 
 @dataclass(frozen=True)
@@ -271,7 +318,9 @@ class ShadowModel:
         self.kinematics = StreamingKinematics(
             model, window=cfg.window, lag=cfg.lag, polyorder=cfg.polyorder
         )
-        self.optimizer = StaticOptimizer(model, cfg.optimization)
+        self.optimizer, self._free, self._reaction = configure_optimizer(
+            model, cfg.optimization
+        )
         self.config = dataclasses.replace(config, optimization=self.optimizer.config)
         self._closed = False
         self._initial_fatigue_logged = False
@@ -282,10 +331,6 @@ class ShadowModel:
         if self.fatigue is not None and cfg.fatigue_params:
             _apply_fatigue_params(model, self.fatigue, cfg.fatigue_params)
         self._cap = np.full(model.nu, np.inf)
-        free = np.zeros(model.nv, dtype=bool)
-        for j in np.flatnonzero(model.jnt_type == mujoco.mjtJoint.mjJNT_FREE):
-            free[model.jnt_dofadr[j] : model.jnt_dofadr[j] + 6] = True
-        self._free = free
         self._bodies = [model.body(b).id for b in cfg.log_contact_bodies]
         self._window: deque[_Pose] = deque(maxlen=cfg.window)
         self._last_pose: float | None = None
@@ -448,7 +493,7 @@ class ShadowModel:
         res = self.optimizer.solve(
             state.qpos, state.qvel, state.qacc, pose.external, max_activation=cap
         )
-        reserve = float(np.abs(res.reserve[~self._free]).max(initial=0.0))
+        reserve = float(np.abs(res.reserve[~self._reaction]).max(initial=0.0))
         residual = float(np.abs(res.reserve[self._free]).max(initial=0.0))
         if res.status != "solved":
             flags |= Flag.NOT_SOLVED

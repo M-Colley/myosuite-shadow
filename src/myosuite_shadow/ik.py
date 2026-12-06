@@ -29,8 +29,13 @@ from dataclasses import dataclass
 
 import mujoco
 import numpy as np
-from myosuite.physics.joint_coupling import JointCouplings, project_joint_couplings
+from myo_sim.physics.joint_coupling import JointCouplings, project_joint_couplings
 
+from myosuite_shadow._myo_sim import (
+    GH_SOCKET_PREFIXES,
+    GIRDLE_POSTURE_PREFIXES,
+    require_myo_sim,
+)
 from myosuite_shadow.flags import Flag
 
 _FIRST_FRAME_POSTURE = 1e-4  # resolves redundancy only; no continuity prior yet
@@ -94,6 +99,9 @@ class IKConfig:
             ``GLITCH`` [m/s], using its velocity norm.
         limit_margin: Joints this close to a range limit flag ``JOINT_LIMIT``.
         couplings: Enforce the model's equality constraints (joint couplings).
+        girdle_posture_cost: Rest-posture weight on uncoupled scapuloclavicular
+            coordinates (``sternoclavicular_*``, ``acromioclavicular_*``) that
+            distal upper-limb keypoints leave underdetermined.
     """
 
     position_cost: float = 1.0
@@ -112,6 +120,7 @@ class IKConfig:
     required_keypoints: tuple[str, ...] = ()
     reject_flags: int = int(Flag.IK_RESIDUAL | Flag.GLITCH)
     max_root_linear_speed: float = 5.0
+    girdle_posture_cost: float = 0.05
 
     def __post_init__(self) -> None:
         for name in ("min_keypoints", "max_iterations"):
@@ -129,7 +138,7 @@ class IKConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not np.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
-        for name in ("smoothing", "damping", "limit_margin"):
+        for name in ("smoothing", "damping", "limit_margin", "girdle_posture_cost"):
             value = getattr(self, name)
             if isinstance(value, bool) or not np.isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be finite and nonnegative")
@@ -181,6 +190,7 @@ class KeypointIK:
             config: Settings (defaults if ``None``).
             qpos0: Starting pose; default the first keyframe, else ``qpos0``.
         """
+        require_myo_sim()
         self.model, self.keypoints = model, tuple(keypoints)
         self.config = cfg = config or IKConfig()
         names = [kp.name for kp in self.keypoints]
@@ -202,9 +212,20 @@ class KeypointIK:
             cfg.couplings
             and (len(self._couplings.locked_qpos) or len(self._couplings.dep_qpos))
         )
+        gh_socket_jnts = [
+            j
+            for j in range(model.njnt)
+            if (model.joint(j).name or "").startswith(GH_SOCKET_PREFIXES)
+        ]
+        self._gh_socket_qpos = np.array(
+            [int(model.jnt_qposadr[j]) for j in gh_socket_jnts], dtype=int
+        )
+        gh_socket_dofs = [int(model.jnt_dofadr[j]) for j in gh_socket_jnts]
         q0 = np.array(qpos0, dtype=float)
         if q0.shape != (model.nq,) or not np.isfinite(q0).all():
             raise ValueError(f"qpos0 must be finite with shape ({model.nq},)")
+        if len(self._gh_socket_qpos):
+            q0[self._gh_socket_qpos] = model.qpos0[self._gh_socket_qpos]
         if self._has_couplings:
             project_joint_couplings(self._couplings, q0)
         self.configuration = mink.Configuration(model, q0)
@@ -219,24 +240,58 @@ class KeypointIK:
         }
         self.posture = mink.PostureTask(model, cost=_FIRST_FRAME_POSTURE)
         self.posture.set_target(q0)
+        coupled_dofs = (
+            set(self._couplings.locked_dof.tolist())
+            | set(self._couplings.dep_dof.tolist())
+            if cfg.couplings
+            else set()
+        )
+        girdle_weights = np.zeros(model.nv, dtype=float)
+        if cfg.girdle_posture_cost > 0:
+            for dof in range(model.nv):
+                if dof in coupled_dofs:
+                    continue
+                jname = model.joint(int(model.dof_jntid[dof])).name or ""
+                if jname.startswith(GIRDLE_POSTURE_PREFIXES):
+                    girdle_weights[dof] = cfg.girdle_posture_cost
+        self._girdle_posture = (
+            mink.PostureTask(model, cost=girdle_weights)
+            if np.any(girdle_weights > 0)
+            else None
+        )
+        if self._girdle_posture is not None:
+            self._girdle_posture.set_target(q0)
         self.limits = [mink.ConfigurationLimit(model)]
-        self.constraints = (
-            [mink.EqualityConstraintTask(model, cost=1.0)]
-            if cfg.couplings and model.neq
+        self._socket_constraints = (
+            [mink.DofFreezingTask(model, dof_indices=gh_socket_dofs)]
+            if gh_socket_dofs
             else []
         )
+        self._has_eq_constraints = bool(cfg.couplings and model.neq)
+        self.constraints = (
+            [mink.EqualityConstraintTask(model, cost=1.0)]
+            if self._has_eq_constraints
+            else []
+        ) + self._socket_constraints
         scalar = np.isin(
             model.jnt_type, (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE)
         )
-        coupled_qpos = (
-            np.concatenate((self._couplings.locked_qpos, self._couplings.dep_qpos))
-            if cfg.couplings
-            else np.empty(0, dtype=int)
+        excluded_qpos = np.concatenate(
+            (
+                (
+                    np.concatenate(
+                        (self._couplings.locked_qpos, self._couplings.dep_qpos)
+                    )
+                    if cfg.couplings
+                    else np.empty(0, dtype=int)
+                ),
+                self._gh_socket_qpos,
+            )
         )
         limited = (
             scalar
             & (model.jnt_limited != 0)
-            & ~np.isin(model.jnt_qposadr, coupled_qpos)
+            & ~np.isin(model.jnt_qposadr, excluded_qpos)
         )
         self._limit_adr = model.jnt_qposadr[limited]
         self._limit_range = model.jnt_range[limited]
@@ -268,9 +323,13 @@ class KeypointIK:
             q = np.array(qpos, dtype=float)
             if q.shape != (self.model.nq,) or not np.isfinite(q).all():
                 raise ValueError(f"qpos must be finite with shape ({self.model.nq},)")
+            if len(self._gh_socket_qpos):
+                q[self._gh_socket_qpos] = self.model.qpos0[self._gh_socket_qpos]
             if self._has_couplings:
                 project_joint_couplings(self._couplings, q)
             self.configuration.update(q)
+            if self._girdle_posture is not None:
+                self._girdle_posture.set_target(q)
         self.posture.set_cost(_FIRST_FRAME_POSTURE)
         self.posture.set_target(self.configuration.q)
         self._prev, self._last_time = None, None
@@ -311,7 +370,7 @@ class KeypointIK:
                 constraints=self.constraints or None,
             )
         except mink.NoSolutionFound:
-            if not self.constraints:
+            if not self._has_eq_constraints:
                 return None
             # Couplings and limits can conflict at range edges: solve without the
             # hard couplings; the projection below restores them.
@@ -323,6 +382,7 @@ class KeypointIK:
                     cfg.solver,
                     cfg.damping,
                     limits=self.limits,
+                    constraints=self._socket_constraints or None,
                 )
             except mink.NoSolutionFound:
                 return None
@@ -374,6 +434,8 @@ class KeypointIK:
         if self._prev is not None and time_s > self._prev[0]:
             self.posture.set_cost(cfg.smoothing / (time_s - self._prev[0]))
         tasks = [self.tasks[kp.name] for kp in used] + [self.posture]
+        if self._girdle_posture is not None:
+            tasks.append(self._girdle_posture)
         used_frames = [self._frame_lookup[kp.name] for kp in used]
         target_arr = np.array([targets[kp.name] for kp in used], dtype=float)
         tol_sq = cfg.tolerance * cfg.tolerance
@@ -526,12 +588,12 @@ _MHR70_HAND_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("right_index_tip", ("distph2_r", "distph2")),
     ("right_middle_tip", ("distph3_r", "distph3")),
     ("right_ring_tip", ("distph4_r", "distph4")),
-    ("right_pinky_tip", ("5distph_r", "5distph")),
+    ("right_pinky_tip", ("distph5_r", "distph5")),
     ("left_thumb_tip", ("distal_thumb_l",)),
     ("left_index_tip", ("distph2_l",)),
     ("left_middle_tip", ("distph3_l",)),
     ("left_ring_tip", ("distph4_l",)),
-    ("left_pinky_tip", ("5distph_l",)),
+    ("left_pinky_tip", ("distph5_l",)),
 )
 
 _MHR70_LEG_CANDIDATES: tuple[tuple[str, tuple[str, ...]], ...] = (

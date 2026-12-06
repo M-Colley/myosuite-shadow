@@ -7,7 +7,7 @@ name = "myosuite-shadow"
 dynamic = ["version"]
 description = "Live muscle activation and fatigue estimates beside an experiment, built on MyoSuite"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Mark Colley" }]
@@ -16,6 +16,7 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering",
@@ -23,9 +24,9 @@ classifiers = [
 dependencies = [
   "numpy>=1.24",
   "scipy>=1.10",
-  "mujoco>=3.3,<4",
-  # The study-support APIs require this published MyoSuite source revision.
-  # Replace the Git pin with a released version once those APIs ship.
+  "mujoco>=3.16,<4",
+  # Runtime requires myo-sim >= 0.3.0 (enforced in myosuite_shadow._myo_sim).
+  # Add "myo-sim>=0.3.0" here once 0.3.0 is published to PyPI.
   "myosuite @ git+https://github.com/MyoHub/myosuite.git@a14953a849ccc952dedd7bbd7d4578c8632c771e",
 ]
 
@@ -63,7 +64,7 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 88
 
 [tool.ruff.lint]

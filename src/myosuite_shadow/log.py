@@ -36,7 +36,7 @@ import subprocess
 import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -228,7 +228,7 @@ class SessionWriter:
                 "measured capture_unix; otherwise tracked/predicted "
                 "evaluation_unix; otherwise receive_unix"
             ),
-            "created_utc": datetime.now(timezone.utc).isoformat(),
+            "created_utc": datetime.now(UTC).isoformat(),
             "python": platform.python_version(),
             "platform": platform.platform(),
             "packages": package_provenance(),
@@ -358,7 +358,7 @@ class SessionWriter:
             record["schedule_reconstructed"] = True
         record["resumes"].append(
             {
-                "resumed_utc": datetime.now(timezone.utc).isoformat(),
+                "resumed_utc": datetime.now(UTC).isoformat(),
                 "checkpoint_time": checkpoint["state"]["last_pose"],
                 "replayed_inputs": len(pending),
                 "packages": package_provenance(),

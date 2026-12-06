@@ -67,11 +67,10 @@ def inertial_external_qfrc(
             )
         scratch.qvel[:] = qv
 
+    mujoco.mj_kinematics(model, scratch)
+    mujoco.mj_comPos(model, scratch)
     if qvel is not None and np.any(omega != 0.0):
-        mujoco.mj_forward(model, scratch)
-    else:
-        mujoco.mj_kinematics(model, scratch)
-        mujoco.mj_comPos(model, scratch)
+        mujoco.mj_comVel(model, scratch)
 
     qfrc = np.zeros(model.nv, dtype=np.float64)
     for b in range(1, model.nbody):

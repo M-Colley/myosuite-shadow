@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from myosuite_shadow._myo_sim import GH_SOCKET_PREFIXES, GIRDLE_SPRING_PREFIXES
 from myosuite_shadow.flags import Flag
 from myosuite_shadow.log import Session, read_session
 
@@ -65,12 +66,16 @@ def _joint_quality(s: Session) -> list[dict[str, Any]]:
             rms_r = float(np.sqrt(np.mean(r[keep] ** 2)))
             rms_t = float(np.sqrt(np.mean(t[keep] ** 2)))
             unit = "N" if kind == 2 or kind == 0 and axis < 3 else "Nm"
+            passive_reaction = str(joint["name"]).startswith(
+                GH_SOCKET_PREFIXES + GIRDLE_SPRING_PREFIXES
+            )
             out.append(
                 {
                     "joint": joint["name"],
                     "axis": axis,
                     "unit": unit,
                     "free_root": kind == 0,
+                    "passive_reaction": passive_reaction,
                     "reserve_rms": rms_r,
                     "required_rms": rms_t,
                     "reserve_peak": float(np.abs(r[keep]).max()),
@@ -266,6 +271,7 @@ def _warnings(r: dict[str, Any], s: Session, limits: ReportThresholds) -> list[s
         ratio = joint["reserve_fraction_rms"]
         if (
             not joint["free_root"]
+            and not joint.get("passive_reaction", False)
             and ratio is not None
             and ratio > limits.reserve_rms_fraction
         ):

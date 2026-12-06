@@ -15,21 +15,14 @@ estimates under a minimum-effort assumption. Start with
 
 ## Install
 
-Version 0.3 pins the published MyoSuite source commit
-[`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e).
-This supplies the required study-support APIs; it is not an official MyoSuite
-release or evidence of participant accuracy. From this repository, install the
-frozen study environment:
+Version 0.3 requires Python `>= 3.11`, MuJoCo `>= 3.16,<4`, `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e). Specifically, the MyoSuite commit supplies the study-support APIs, and `myo-sim >= 0.3.0` provides spherical glenohumeral kinematics, hand welding, and updated musculoskeletal models. Install the frozen base environment and the `myo_sim` `0.3.0` package:
 
 ```bash
 uv sync --frozen --extra all --python 3.12
+uv pip install --no-deps --editable ../myo_sim-v0.3
 ```
 
-No sibling checkout is required. `python -m pip install ".[all]"` also resolves
-the pinned MyoSuite commit, but does not freeze every other dependency. Archive
-the shadow revision, model, configuration and lockfile for the study. See
-[development.md](docs/development.md) for tests, optional editable model
-development, CI configuration and current verification limits.
+Archive the shadow revision, `myo_sim` revision, model, configuration, and lockfile for the study. Additionally, see [development.md](docs/development.md) for test execution, editable model development, CI configuration, and verification limits.
 
 ## Run a study session
 

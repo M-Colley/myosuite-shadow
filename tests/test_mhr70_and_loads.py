@@ -104,6 +104,7 @@ def test_mhr70_keypoints_and_frame_dict_track_arm_and_head(arm: mujoco.MjModel) 
     assert "right_index_third_joint" in kp_names
     assert "right_pinky_third_joint" in kp_names
     assert "right_middle_tip" in kp_names
+    assert "right_pinky_tip" in kp_names
     assert "left_wrist" not in kp_names
 
     # Build synthetic MHR70 (70, 3) array from a target arm pose and solve IK.
@@ -159,3 +160,32 @@ def test_mhr70_keypoints_and_frame_dict_track_arm_and_head(arm: mujoco.MjModel) 
     assert kps_unlocked["neck"].frame == "neck"
     assert kps_unlocked["nose"].frame == "gaze_origin"
     assert kps_unlocked["nose"].frame_type == "site"
+
+
+def test_v03_shoulder_socket_and_girdle_solve_without_capacity_flags(
+    arm: mujoco.MjModel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import myo_sim
+
+    from myosuite_shadow import ShadowModel, ShadowModelConfig, session_report
+    from myosuite_shadow._myo_sim import require_myo_sim
+    from myosuite_shadow.flags import Flag
+
+    q0 = arm.key_qpos[0].copy()
+    with ShadowModel(arm, ShadowModelConfig(window=5), log_dir=tmp_path) as shadow:
+        frames = [shadow.push(k / 30.0, q0) for k in range(8)]
+    last = [f for f in frames if f is not None][-1]
+    assert last.optimization.status == "solved"
+    assert last.flags == Flag.NONE
+    assert float(last.optimization.activation.max()) < 0.35
+    rep = session_report(tmp_path)
+    assert rep["estimate_flags"]["CAPACITY_EXCEEDED"] == 0
+    assert rep["max_reserve"] < 0.05
+    assert not any(
+        w.startswith(("gh_", "acromioclavicular_", "sternoclavicular_r1_"))
+        for w in rep["warnings"]
+    )
+
+    monkeypatch.setattr(myo_sim, "__version__", "0.2.5")
+    with pytest.raises(RuntimeError, match="requires myo-sim >= 0.3.0"):
+        require_myo_sim()

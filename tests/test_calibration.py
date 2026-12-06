@@ -7,7 +7,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 import pytest
-from myosuite.core.muscle_conditions import CumulativeFatigue
+from myo_sim.physics.fatigue import CumulativeFatigue
 
 from myosuite_shadow import ShadowModel, ShadowModelConfig, read_session
 from myosuite_shadow.calibration import (

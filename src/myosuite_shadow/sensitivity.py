@@ -17,12 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from myosuite.biomechanics.static_optimization import StaticOptimizer
-
-try:
-    from myo_sim.physics.fatigue import CumulativeFatigue
-except ImportError:
-    from myosuite.core.muscle_conditions import CumulativeFatigue
+from myo_sim.physics.fatigue import CumulativeFatigue
 
 from myosuite_shadow.calibration import scale_strength
 from myosuite_shadow.flags import Flag
@@ -31,6 +26,7 @@ from myosuite_shadow.pipeline import (
     ShadowModel,
     ShadowModelConfig,
     _apply_fatigue_params,
+    configure_optimizer,
 )
 from myosuite_shadow.validation import sample_at
 
@@ -148,7 +144,7 @@ def run_sensitivity(
     base = dataclasses.replace(
         base,
         checkpoint_every=0.0,
-        optimization=StaticOptimizer(model0, base.optimization).config,
+        optimization=configure_optimizer(model0, base.optimization)[0].config,
     )
     times, act, mf = None, [], []
     for v in variants:

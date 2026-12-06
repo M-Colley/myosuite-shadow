@@ -2,11 +2,11 @@
 
 Random minimum-jerk reaches are generated at 1.8 kHz; their noise-free
 kinematics and static optimization are the reference. The shadow model sees
-the 90 Hz poses with Gaussian tracking noise on every hinge and estimates each
-frame ``lag`` poses behind the newest. Reported: RMS error of the activations
-(all muscles and frames) and of the shoulder-elevation and elbow torques, and
-the median update cost. ``qacc = 0`` is the quasi-static alternative to waiting
-for accelerations::
+the 90 Hz poses with Gaussian rotational tracking noise on hinge and ball
+joints and estimates each frame ``lag`` poses behind the newest. Reported: RMS
+error of the activations (all muscles and frames), 3-DOF glenohumeral shoulder
+torque vector RMS, elbow torque RMS, and the median update cost. ``qacc = 0``
+is the quasi-static alternative to waiting for accelerations::
 
     python benchmarks/delay_accuracy.py
 """
@@ -16,12 +16,7 @@ from __future__ import annotations
 import argparse
 
 import numpy as np
-from myosuite import make_env
 from myosuite.biomechanics.inverse_dynamics import clip_kinematics
-from myosuite.biomechanics.static_optimization import (
-    StaticOptimizer,
-    static_optimization,
-)
 from myosuite.biomechanics.streaming_kinematics import StreamingKinematics
 
 from myosuite_shadow import (
@@ -30,6 +25,8 @@ from myosuite_shadow import (
     add_tracking_noise,
     reaching_motion,
 )
+from myosuite_shadow._myo_sim import load_named_model
+from myosuite_shadow.pipeline import configure_optimizer
 
 CASES = ((7, 0), (11, 0), (7, 3), (11, 5), (15, 7), (21, 10), (31, 15))
 EDGE = 30  # frames dropped at either end (window fill, clip boundary)
@@ -43,35 +40,43 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
 
-    env = make_env("myoArmReachRandom-v0")
-    model = env.unwrapped.model
+    model = load_named_model("myoArmReachRandom-v0")
     up = 20
-    fine = reaching_motion(
-        model, args.rate * up, args.duration, args.seed, start=model.qpos0
-    )
+    fine = reaching_motion(model, args.rate * up, args.duration, args.seed)
     truth = clip_kinematics(model, fine, 1.0 / (args.rate * up))
     idx = np.arange(0, len(fine), up)
     times = idx / (args.rate * up)
-    ref = static_optimization(model, truth.qpos[idx], truth.qvel[idx], truth.qacc[idx])
-    dof = {model.joint(model.dof_jntid[i]).name: i for i in range(model.nv)}
-    key = [dof["shoulder_elv_r"], dof["elbow_flexion_r"]]
-    peak = np.abs(ref.joint_torque[:, key]).max(axis=0)
+    ref_so, _, _ = configure_optimizer(model)
+    ref_frames = [
+        ref_so.solve(truth.qpos[i], truth.qvel[i], truth.qacc[i]) for i in idx
+    ]
+    ref_act = np.array([r.activation for r in ref_frames])
+    ref_tau = np.array([r.joint_torque for r in ref_frames])
+    gh_adr = int(model.joint("gh_joint_r").dofadr[0])
+    gh_slice = slice(gh_adr, gh_adr + 3)
+    el_dof = int(model.joint("elbow_flexion_r").dofadr[0])
+    peak_gh = float(np.linalg.norm(ref_tau[:, gh_slice], axis=1).max())
+    peak_el = float(np.abs(ref_tau[:, el_dof]).max())
     print(
         f"myoArm, {len(idx)} frames at {args.rate:g} Hz, peak torque shoulder "
-        f"elevation {peak[0]:.1f} N m, elbow {peak[1]:.1f} N m\n"
+        f"{peak_gh:.1f} N m, elbow {peak_el:.1f} N m\n"
     )
 
     def errors(k: np.ndarray, act: np.ndarray, tau: np.ndarray) -> tuple:
         keep = (k >= EDGE) & (k < len(idx) - EDGE)
-        a = np.sqrt(np.mean((act[keep] - ref.activation[k[keep]]) ** 2))
-        t = np.sqrt(np.mean((tau[keep] - ref.joint_torque[k[keep]]) ** 2, axis=0))
-        return a, t[key[0]], t[key[1]]
+        a = float(np.sqrt(np.mean((act[keep] - ref_act[k[keep]]) ** 2)))
+        gh_diff = tau[keep, gh_slice] - ref_tau[k[keep], gh_slice]
+        ts = float(np.sqrt(np.mean(np.sum(gh_diff**2, axis=1))))
+        te = float(
+            np.sqrt(np.mean((tau[keep, el_dof] - ref_tau[k[keep], el_dof]) ** 2))
+        )
+        return a, ts, te
 
     for noise in (0.5, 1.0):
         noisy = add_tracking_noise(model, fine[idx], noise, args.seed + 1)
-        print(f"Tracking noise {noise} deg per hinge\n")
+        print(f"Tracking noise {noise} deg per rotational axis\n")
         print(
-            "| Window | Lag | Delay [ms] | Activation RMS | Shoulder elev. torque "
+            "| Window | Lag | Delay [ms] | Activation RMS | Shoulder torque "
             "RMS [N m] | Elbow torque RMS [N m] | Update [ms] |"
         )
         print("|---|---|---|---|---|---|---|")
@@ -90,8 +95,9 @@ def main() -> None:
                 f"| {window} | {lag} | {1e3 * lag / args.rate:.0f} | {a:.3f} | "
                 f"{ts:.3f} | {te:.3f} | {ms:.2f} |"
             )
-        # Quasi-static: no delay, accelerations (and optionally velocities) dropped.
-        stream, so = StreamingKinematics(model, window=7, lag=0), StaticOptimizer(model)
+        # Quasi-static: no delay, accelerations dropped.
+        stream = StreamingKinematics(model, window=7, lag=0)
+        so, _, _ = configure_optimizer(model)
         act, tau = [], []
         for t, q in zip(times, noisy):
             s = stream.push(t, q)
@@ -102,7 +108,6 @@ def main() -> None:
         k = np.arange(len(act)) + 6
         a, ts, te = errors(k, np.array(act), np.array(tau))
         print(f"| 7, `qacc = 0` | 0 | 0 | {a:.3f} | {ts:.3f} | {te:.3f} | |\n")
-    env.close()
 
 
 if __name__ == "__main__":

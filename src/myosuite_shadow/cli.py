@@ -32,6 +32,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from myosuite_shadow._myo_sim import load_named_model
 from myosuite_shadow.log import MODEL, read_session
 from myosuite_shadow.motions import add_tracking_noise, reaching_motion
 from myosuite_shadow.pipeline import ShadowFrame, ShadowModel, ShadowModelConfig
@@ -48,12 +49,7 @@ def _load_model(path: Path) -> mujoco.MjModel:
 
 
 def _env_model(env_id: str) -> mujoco.MjModel:
-    from myosuite import make_env
-
-    env = make_env(env_id)
-    model = env.unwrapped.model
-    env.close()
-    return model
+    return load_named_model(env_id)
 
 
 def _replay_parser(sub: argparse._SubParsersAction) -> None:

@@ -1,19 +1,14 @@
 # Installing and developing study support
 
-The default dependency is the published MyoSuite source commit
-[`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e),
-on `codex/study-shadow-support`. It provides the required
-`myosuite.biomechanics.calibration`, `external_loads`, `streaming_kinematics`
-and `camera` interfaces. This source pin is not an official MyoSuite release.
-The shadow package remains alpha; software checks do not establish participant
-accuracy.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<4`, `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e) on `codex/study-shadow-support`. Specifically, that MyoSuite commit provides the `myosuite.biomechanics.calibration`, `external_loads`, `streaming_kinematics`, and `camera` interfaces, while `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
-A sibling model checkout is not required. From `myosuite-shadow`:
+Synchronize the frozen environment and install the `myo_sim` `0.3.0` checkout prior to running checks:
 
 ```bash
 uv sync --frozen --extra test --python 3.12
+uv pip install --no-deps --editable ../myo_sim-v0.3
 uv lock --check
 uv run --no-sync python -m pytest
 uv run --no-sync python -m ruff check src tests benchmarks examples
@@ -91,7 +86,7 @@ that remote CI has passed.
 
 ## Local verification baseline
 
-Shadow's final local suite passed **201 tests**, with Ruff lint/format and
+Shadow's final local suite passed **204 tests**, with Ruff lint/format and
 `uv lock --check` passing. The publication audit found no credentials, generated
 binaries, participant recordings or model weights among the candidate shadow
 changes. Full and targeted MyoSuite pre-commit hooks passed before the core commit

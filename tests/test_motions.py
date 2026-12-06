@@ -5,7 +5,7 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 import pytest
-from myosuite.physics.joint_coupling import JointCouplings, project_joint_couplings
+from myo_sim.physics.joint_coupling import JointCouplings, project_joint_couplings
 
 from myosuite_shadow import add_tracking_noise, reaching_motion
 from myosuite_shadow.motions import independent_hinges
@@ -19,6 +19,10 @@ def test_reaches_stay_in_range_and_on_the_couplings(arm: mujoco.MjModel) -> None
     q = qpos[:, arm.jnt_qposadr[joints]]
     assert (q >= lo + 0.2 * (hi - lo) - 1e-12).all()
     assert (q <= hi - 0.2 * (hi - lo) + 1e-12).all()
+    gh_adr = int(arm.joint("gh_joint_r").qposadr[0])
+    gh_q = qpos[:, gh_adr : gh_adr + 4]
+    np.testing.assert_allclose(np.linalg.norm(gh_q, axis=1), 1.0, atol=1e-12)
+    assert np.ptp(gh_q, axis=0).max() > 0.2
     projected = qpos.copy()
     project_joint_couplings(JointCouplings.from_model(arm), projected)
     np.testing.assert_allclose(projected, qpos, atol=1e-12)
@@ -36,19 +40,30 @@ def test_reaches_need_a_fixed_base() -> None:
         reaching_motion(model, 90.0, 1.0, seed=0)
 
 
-def test_noise_is_on_hinges_only() -> None:
+def test_noise_perturbs_hinges_and_balls_preserving_slides_and_free_roots() -> None:
     model = mujoco.MjModel.from_xml_string(
         """
-        <mujoco><worldbody><body><joint type="slide"/><geom size=".1"/>
+        <mujoco><worldbody><body><freejoint/><geom size=".1"/>
+          <body><joint type="slide"/><geom size=".1"/>
           <body><joint type="ball"/><geom size=".1"/>
-          <body><joint axis="0 1 0"/><geom size=".1"/></body></body></body>
+          <body><joint axis="0 1 0"/><geom size=".1"/></body></body></body></body>
         </worldbody></mujoco>"""
     )
     qpos = np.tile(model.qpos0, (4000, 1))
     noisy = add_tracking_noise(model, qpos, 0.5, seed=0)
-    std = np.degrees((noisy - qpos).std(axis=0))
-    np.testing.assert_allclose(std[5], 0.5, rtol=0.1)  # the hinge after slide + ball
-    np.testing.assert_array_equal(noisy[:, :5], qpos[:, :5])
+    # Free root (0..7) and slide (7) stay untouched.
+    np.testing.assert_array_equal(noisy[:, :8], qpos[:, :8])
+    # Ball joint (8..12) stays unit-norm with ~0.5 deg per-axis tangent std.
+    np.testing.assert_allclose(np.linalg.norm(noisy[:, 8:12], axis=1), 1.0, atol=1e-12)
+    dq = np.zeros(model.nv)
+    ball_diffs = np.empty((len(noisy), 3))
+    for k in range(len(noisy)):
+        mujoco.mj_differentiatePos(model, dq, 1.0, qpos[k], noisy[k])
+        ball_diffs[k] = dq[7:10]
+    np.testing.assert_allclose(np.degrees(ball_diffs.std(axis=0)), 0.5, rtol=0.1)
+    # Hinge joint (12) has ~0.5 deg std.
+    std = np.degrees((noisy[:, 12] - qpos[:, 12]).std())
+    np.testing.assert_allclose(std, 0.5, rtol=0.1)
 
 
 def test_reaches_handle_low_rates_unlimited_hinges_and_nonhinge_models() -> None:
