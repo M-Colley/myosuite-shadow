@@ -36,7 +36,7 @@ ik = ["mink>=1.0"]
 # LabStreamingLayer outlets (myosuite_shadow.lsl).
 lsl = ["pylsl>=1.16"]
 # XDF import and agreement statistics (myosuite_shadow.validation).
-validation = ["pyxdf>=1.16", "pingouin>=0.5.4", "pandas>=2"]
+validation = ["pyxdf>=1.16", "pandas>=2"]
 all = ["myosuite-shadow[ik,lsl,validation]"]
 test = ["pytest>=8", "ruff==0.4.4", "myosuite-shadow[ik,lsl,validation]"]
 
