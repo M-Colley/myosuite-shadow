@@ -9,8 +9,9 @@ Building blocks for validating the shadow model against people (the prototype's
   (SENIAM-style band-pass, rectification, low-pass; Welch spectra);
 * :func:`sample_at` resamples any stream onto estimate or probe times;
 * :func:`residual_capacity` gives the model's ``1 - MF`` of a muscle group;
-* :func:`concordance_correlation` (Lin) and :func:`repeated_measures_correlation`
-  (Bakdash and Marusich, via ``pingouin``) are the agreement statistics.
+* :func:`concordance_correlation` (Lin) and
+  :func:`repeated_measures_correlation`
+  (Bakdash and Marusich) are the agreement statistics.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import signal
+from scipy import signal, stats
 
 from myosuite_shadow.flags import Flag
 from myosuite_shadow.log import Session
@@ -313,28 +314,58 @@ def concordance_correlation(x: np.ndarray, y: np.ndarray) -> float:
 def repeated_measures_correlation(
     x: np.ndarray, y: np.ndarray, subject: Sequence[Any]
 ) -> dict[str, float]:
-    """Within-participant correlation of paired measurements (needs ``pingouin``).
+    """Within-participant correlation of paired measurements (needs ``pandas``).
+
+    Implements the repeated measures correlation of Bakdash and Marusich (2017),
+    the same estimator as ``rmcorr`` in R. It is the correlation of ``x`` and
+    ``y`` after removing each participant's mean, with the degrees of freedom
+    reduced by the number of participants. Pairs with a non-finite value or a
+    missing participant are dropped.
 
     Args:
         x, y: Paired values (e.g. model residual capacity and normalised MVC).
         subject: Participant of each pair.
 
     Returns:
-        ``r``, ``dof``, ``pval`` and the 95 % confidence interval
-        (``ci_low``, ``ci_high``).
+        ``r``, ``dof``, ``pval`` (two-sided) and the 95 % confidence interval
+        (``ci_low``, ``ci_high``; Fisher z with standard error
+        ``1 / sqrt(dof - 1)``, not rounded).
+
+    Raises:
+        ValueError: With fewer than 3 participants, with fewer than 2 residual
+            degrees of freedom, or if a variable has no within-participant
+            variance.
     """
     import pandas as pd  # noqa: PLC0415
-    import pingouin  # noqa: PLC0415
 
     x_arr, y_arr = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    df = pd.DataFrame({"x": x_arr, "y": y_arr, "subject": subject})
-    df = df[np.isfinite(x_arr) & np.isfinite(y_arr)].dropna()
-    res = pingouin.rm_corr(data=df, x="x", y="y", subject="subject")
-    ci = res["CI95" if "CI95" in res else "CI95%"].iloc[0]  # renamed in pingouin 0.6
+    group, _ = pd.factorize(pd.Series(list(subject)))  # -1 marks a missing subject
+    keep = np.isfinite(x_arr) & np.isfinite(y_arr) & (group >= 0)
+    x_arr, y_arr = x_arr[keep], y_arr[keep]
+    group, _ = pd.factorize(group[keep])
+    n_subjects = int(group.max()) + 1 if len(group) else 0
+    if n_subjects < 3:
+        raise ValueError("repeated measures correlation needs at least 3 participants")
+    dof = len(x_arr) - n_subjects - 1
+    if dof < 2:
+        raise ValueError("repeated measures correlation needs at least 2 residual dof")
+
+    counts = np.bincount(group, minlength=n_subjects)
+    xc = x_arr - (np.bincount(group, x_arr, n_subjects) / counts)[group]
+    yc = y_arr - (np.bincount(group, y_arr, n_subjects) / counts)[group]
+    sxx, syy, sxy = float(xc @ xc), float(yc @ yc), float(xc @ yc)
+    if sxx <= 0 or syy <= 0:
+        raise ValueError("no within-participant variance in x or y")
+    r = float(np.clip(sxy / np.sqrt(sxx * syy), -1.0, 1.0))
+
+    # F test of the common slope in the ANCOVA y ~ subject + x, i.e. t with dof.
+    t_stat = r * np.sqrt(dof / max(1.0 - r * r, np.finfo(float).tiny))
+    pval = float(2 * stats.t.sf(abs(t_stat), dof))
+    z, half = np.arctanh(r), stats.norm.ppf(0.975) / np.sqrt(dof - 1)
     return {
-        "r": float(res["r"].iloc[0]),
-        "dof": float(res["dof"].iloc[0]),
-        "pval": float(res["pval"].iloc[0]),
-        "ci_low": float(ci[0]),
-        "ci_high": float(ci[1]),
+        "r": r,
+        "dof": float(dof),
+        "pval": pval,
+        "ci_low": float(np.tanh(z - half)),
+        "ci_high": float(np.tanh(z + half)),
     }

@@ -9,6 +9,9 @@ Reusable model calculations live in `myosuite.biomechanics`; shadow owns
 acquisition and study orchestration. This remains alpha software, not an official
 MyoSuite release or a completed participant validation.
 
+- **No GPL dependency.** `repeated_measures_correlation` no longer needs
+  `pingouin` (GPL-3.0). It uses `numpy` and `scipy` and returns the same `r`,
+  `dof` and `pval`. `ci_low` and `ci_high` are no longer rounded to 2 decimals.
 - **Participant acquisition.** Canonical metric 3D frames retain source/person
   identity, tracked/inferred states, source revisions and clock evidence. Quest
   body-API decoding, native sender/clock examples and Sapiens2 308-point imports

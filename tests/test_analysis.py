@@ -176,6 +176,32 @@ def test_agreement_statistics() -> None:
     assert res_inf["dof"] == res["dof"] and res_inf["r"] == pytest.approx(res["r"])
 
 
+def test_repeated_measures_correlation_matches_reference() -> None:
+    # Reference values from pingouin 0.7.0 ``rm_corr`` (CI95 rounded to 2 places
+    # there, so the interval is compared at that precision) on this fixed data.
+    x = [0.001, 0.299, -0.274, -0.891, -0.455, 2.008, 3.06, 4.34, 2.508, 2.38]
+    x += [-1.51, -1.643, -1.895, -2.93, -2.029, 5.695, 3.656, 4.542, 3.099, 3.71]
+    y = [-0.92, 0.062, -0.798, -0.399, -0.195, -3.689, -4.222, -2.465, -3.319, -3.315]
+    y += [1.529, 1.975, 1.574, 1.038, 2.513, -4.987, -5.823, -4.833, -6.432, -5.83]
+    res = repeated_measures_correlation(x, y, np.repeat(list("ABCD"), 5))
+    assert res["r"] == pytest.approx(0.6235239447627546, abs=1e-12)
+    assert res["dof"] == 15
+    assert res["pval"] == pytest.approx(0.007485346082798561, abs=1e-12)
+    assert round(res["ci_low"], 2) == 0.2 and round(res["ci_high"], 2) == 0.85
+    z, half = np.arctanh(res["r"]), 1.959963984540054 / np.sqrt(15 - 1)
+    assert res["ci_low"] == pytest.approx(np.tanh(z - half), abs=1e-12)
+    # Missing participants and non-finite pairs are dropped.
+    sub = [*np.repeat(list("ABCD"), 5), None, "A"]
+    same = repeated_measures_correlation([*x, 1.0, np.nan], [*y, 2.0, 1.0], sub)
+    assert same == res
+    with pytest.raises(ValueError, match="3 participants"):
+        repeated_measures_correlation(x[:10], y[:10], np.repeat(list("AB"), 5))
+    with pytest.raises(ValueError, match="variance"):
+        repeated_measures_correlation(
+            np.repeat([1.0, 2.0, 3.0, 4.0], 5), y, np.repeat(list("ABCD"), 5)
+        )
+
+
 def test_residual_capacity_of_a_group(elbow: mujoco.MjModel, tmp_path: Path) -> None:
     _study_session(elbow, tmp_path)
     s = read_session(tmp_path)
