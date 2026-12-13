@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib.util
 import re
-import warnings
 from types import ModuleType
 
 import mujoco
@@ -47,15 +46,9 @@ def load_welded_arm(*, weld_wrist: bool = False) -> mujoco.MjModel:
     myo_sim = require_myo_sim()
     from myo_sim.build.hand import weld_hand_fingers
 
-    with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore",
-            message="Attaching a spec with an empty prefix.*",
-            category=UserWarning,
-        )
-        spec = myo_sim.load_spec("myoarm_r", build_kwargs={"postures": True})
-        weld_hand_fingers(spec, sides=("r",), weld_wrist=weld_wrist)
-        return spec.compile()
+    spec = mujoco.MjSpec.from_file(str(myo_sim.get_model_path("myoarm_r")))
+    weld_hand_fingers(spec, sides=("r",), weld_wrist=weld_wrist)
+    return spec.compile()
 
 
 def load_named_model(name: str) -> mujoco.MjModel:
@@ -64,13 +57,7 @@ def load_named_model(name: str) -> mujoco.MjModel:
     if name in ("myoArmReachRandom-v0", "myoArmReachFixed-v0"):
         return load_welded_arm(weld_wrist=False)
     if name in myo_sim._COMPOSED_MODELS or name in myo_sim.REGISTRY:
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore",
-                message="Attaching a spec with an empty prefix.*",
-                category=UserWarning,
-            )
-            return myo_sim.load_model(name)
+        return myo_sim.load_model(name)
     from myosuite import make_env
 
     env = make_env(name)

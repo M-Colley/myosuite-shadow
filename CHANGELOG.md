@@ -3,7 +3,7 @@
 ## 0.3.0 (unreleased)
 
 Pins the published MyoSuite source commit
-[`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e),
+[`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f),
 with optional editable development described in [development.md](docs/development.md).
 Reusable model calculations live in `myosuite.biomechanics`; shadow owns
 acquisition and study orchestration. This remains alpha software, not an official

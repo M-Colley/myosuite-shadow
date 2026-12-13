@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.33"]
 build-backend = "hatchling.build"
 
 [project]
@@ -18,27 +18,29 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-  "numpy>=1.24",
-  "scipy>=1.10",
-  "mujoco>=3.16,<4",
+  "numpy>=2.4",
+  "scipy>=1.17",
+  "mujoco>=3.16,<5",
   # Runtime requires myo-sim >= 0.3.0 (enforced in myosuite_shadow._myo_sim).
   # Add "myo-sim>=0.3.0" here once 0.3.0 is published to PyPI.
-  "myosuite @ git+https://github.com/MyoHub/myosuite.git@a14953a849ccc952dedd7bbd7d4578c8632c771e",
+  "myosuite @ git+https://github.com/MyoHub/myosuite.git@87c1896b12b99683aecc83d6aab00cc66243a50f",
 ]
 
 [project.optional-dependencies]
 # Tracker keypoints -> model poses (myosuite_shadow.ik).
-ik = ["mink>=1.0"]
+ik = ["mink>=1.4"]
 # LabStreamingLayer outlets (myosuite_shadow.lsl).
-lsl = ["pylsl>=1.16"]
+lsl = ["pylsl>=1.20"]
 # XDF import and agreement statistics (myosuite_shadow.validation).
-validation = ["pyxdf>=1.16", "pandas>=2"]
+validation = ["pyxdf>=1.18", "pandas>=3.1"]
 all = ["myosuite-shadow[ik,lsl,validation]"]
-test = ["pytest>=8", "ruff==0.4.4", "myosuite-shadow[ik,lsl,validation]"]
+test = ["pytest>=9.2", "ruff>=0.17.7", "myosuite-shadow[ik,lsl,validation]"]
 
 [project.urls]
 Homepage = "https://github.com/M-Colley/myosuite-shadow"
@@ -75,3 +77,9 @@ known-first-party = ["myosuite_shadow"]
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/myosuite_shadow/__init__.py" }]
+# MuJoCo 4.1 is the reference engine for myo-sim 0.3.0; override MyoSuite's
+# legacy mujoco<4 cap where mujoco-core 4.1 ships binary wheels.
+override-dependencies = [
+  "mujoco>=4.1,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+  "mujoco>=3.16,<4; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]

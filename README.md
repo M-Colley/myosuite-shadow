@@ -15,7 +15,7 @@ estimates under a minimum-effort assumption. Start with
 
 ## Install
 
-Version 0.3 requires Python `>= 3.11`, MuJoCo `>= 3.16,<4`, `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e). Specifically, the MyoSuite commit supplies the study-support APIs, and `myo-sim >= 0.3.0` provides spherical glenohumeral kinematics, hand welding, and updated musculoskeletal models. Install the frozen base environment and the `myo_sim` `0.3.0` package:
+Version 0.3 requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock`), `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f). Specifically, the MyoSuite commit supplies the study-support and observability APIs, and `myo-sim >= 0.3.0` provides spherical glenohumeral kinematics, hand welding, and updated musculoskeletal models. Install the frozen base environment and the `myo_sim` `0.3.0` package:
 
 ```bash
 uv sync --frozen --extra all --python 3.12

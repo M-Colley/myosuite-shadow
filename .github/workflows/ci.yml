@@ -14,7 +14,7 @@ on:
       myosuite_ref:
         description: Full commit SHA of the MyoSuite study-support prerequisite
         required: true
-        default: a14953a849ccc952dedd7bbd7d4578c8632c771e
+        default: 87c1896b12b99683aecc83d6aab00cc66243a50f
         type: string
 
 permissions:
@@ -26,7 +26,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       MYOSUITE_REPOSITORY: ${{ inputs.myosuite_repository || vars.MYOSUITE_REPOSITORY || 'MyoHub/myosuite' }}
-      MYOSUITE_REF: ${{ inputs.myosuite_ref || vars.MYOSUITE_REF || 'a14953a849ccc952dedd7bbd7d4578c8632c771e' }}
+      MYOSUITE_REF: ${{ inputs.myosuite_ref || vars.MYOSUITE_REF || '87c1896b12b99683aecc83d6aab00cc66243a50f' }}
+      MYO_SIM_REPOSITORY: ${{ vars.MYO_SIM_REPOSITORY || 'fl0fischer/myo_sim-v0.3' }}
+      MYO_SIM_REF: ${{ vars.MYO_SIM_REF || '5e43d81c7be2a5fca7e2f8da883668e67516f1c1' }}
+      MYO_SIM_TOKEN: ${{ secrets.MYO_SIM_TOKEN }}
     defaults:
       run:
         working-directory: shadow
@@ -36,7 +39,7 @@ jobs:
         os: [ubuntu-24.04, windows-2025]
         python: ["3.12", "3.15"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: shadow
           persist-credentials: false
@@ -52,15 +55,15 @@ jobs:
             exit 1
           fi
       - name: Check out the paired MyoSuite source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.MYOSUITE_REPOSITORY }}
           ref: ${{ env.MYOSUITE_REF }}
           path: myosuite-study-support
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v4
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.6"
+          version: "0.13.15"
       - run: uv python install ${{ matrix.python }}
       # h5py (a MyoSuite dependency) has no Python 3.15 wheels yet, so it builds
       # from source against the HDF5 library. osqp, daqp, mink and zstandard also
@@ -95,28 +98,48 @@ jobs:
       - name: Lockfile matches pyproject.toml
         if: runner.os == 'Linux' && matrix.python == '3.12'
         run: uv lock --check
-      - name: Verify the required model interfaces
+      - run: uv run --no-sync python -m ruff check src tests benchmarks examples
+      - run: uv run --no-sync python -m ruff format --check src tests benchmarks examples
+      - name: Verify native runtimes and MyoSuite interfaces
         run: >-
           uv run --no-sync python -c
-          "import inspect; from myosuite.biomechanics.calibration import max_joint_torque, check_segment_lengths;
+          "import inspect, mujoco, pylsl, h5py;
+          from myosuite.biomechanics.calibration import max_joint_torque, check_segment_lengths;
           from myosuite.biomechanics.external_loads import held_mass_qfrc;
           from myosuite.biomechanics.streaming_kinematics import StreamingKinematics;
           from myosuite.biomechanics.camera import triangulate_point;
-          from myosuite_shadow.log import package_provenance;
-          import os, pylsl, h5py;
+          from myosuite.biomechanics.observability import landmark_observability;
           assert pylsl.library_version() >= pylsl.MIN_LIBLSL_VERSION;
-          print('Native runtimes:', 'LSL', pylsl.library_version(), 'HDF5', h5py.version.hdf5_version);
-          assert package_provenance(('myosuite',))['myosuite']['commit'] == os.environ['MYOSUITE_REF'];
+          print('Native runtimes:', 'MuJoCo', mujoco.__version__, 'LSL', pylsl.library_version(), 'HDF5', h5py.version.hdf5_version);
           assert 'max_activation' in inspect.signature(max_joint_torque).parameters"
-      - run: uv run --no-sync python -m pytest
       - name: Verify paired model regressions
         run: >-
           uv run --no-sync python -m pytest
           ../myosuite-study-support/myosuite/tests/test_subject_calibration.py
           ../myosuite-study-support/myosuite/tests/test_streaming_kinematics.py
           ../myosuite-study-support/myosuite/tests/test_camera_reconstruction.py
-      - run: uv run --no-sync python -m ruff check src tests benchmarks examples
-      - run: uv run --no-sync python -m ruff format --check src tests benchmarks examples
+          ../myosuite-study-support/myosuite/tests/test_landmark_observability.py
+      - name: Check out paired myo-sim 0.3 source
+        if: env.MYO_SIM_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.MYO_SIM_REPOSITORY }}
+          ref: ${{ env.MYO_SIM_REF }}
+          token: ${{ secrets.MYO_SIM_TOKEN }}
+          path: myo-sim-v0.3
+          persist-credentials: false
+      - name: Install paired myo-sim 0.3 source
+        if: env.MYO_SIM_TOKEN != ''
+        run: uv pip install --no-deps ../myo-sim-v0.3
+      - name: Verify myo-sim 0.3 and MyoSuite provenance
+        run: >-
+          uv run --no-sync python -c
+          "import os;
+          from myosuite_shadow._myo_sim import require_myo_sim;
+          from myosuite_shadow.log import package_provenance;
+          require_myo_sim();
+          assert package_provenance(('myosuite',))['myosuite']['commit'] == os.environ['MYOSUITE_REF']"
+      - run: uv run --no-sync python -m pytest
       - name: Benchmarks still run
         if: runner.os == 'Linux' && matrix.python == '3.12'
         run: |

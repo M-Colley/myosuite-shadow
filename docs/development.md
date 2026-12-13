@@ -1,6 +1,6 @@
 # Installing and developing study support
 
-The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<4`, `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`a14953a849ccc952dedd7bbd7d4578c8632c771e`](https://github.com/MyoHub/myosuite/commit/a14953a849ccc952dedd7bbd7d4578c8632c771e) on `codex/study-shadow-support`. Specifically, that MyoSuite commit provides the `myosuite.biomechanics.calibration`, `external_loads`, `streaming_kinematics`, and `camera` interfaces, while `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f) on `codex/study-observability-runtime`. Specifically, that MyoSuite commit provides the `myosuite.biomechanics.calibration`, `external_loads`, `streaming_kinematics`, `camera`, and `observability` interfaces, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
@@ -40,10 +40,10 @@ model package after synchronizing the frozen environment:
 
 ```bash
 git clone https://github.com/MyoHub/myosuite.git ../myosuite-study-support
-git -C ../myosuite-study-support checkout a14953a849ccc952dedd7bbd7d4578c8632c771e
+git -C ../myosuite-study-support checkout 87c1896b12b99683aecc83d6aab00cc66243a50f
 uv pip install --no-deps --editable ../myosuite-study-support
 uv run --no-sync python -m pytest
-uv run --no-sync python -m pytest ../myosuite-study-support/myosuite/tests/test_subject_calibration.py ../myosuite-study-support/myosuite/tests/test_streaming_kinematics.py ../myosuite-study-support/myosuite/tests/test_camera_reconstruction.py
+uv run --no-sync python -m pytest ../myosuite-study-support/myosuite/tests/test_subject_calibration.py ../myosuite-study-support/myosuite/tests/test_streaming_kinematics.py ../myosuite-study-support/myosuite/tests/test_camera_reconstruction.py ../myosuite-study-support/myosuite/tests/test_landmark_observability.py
 ```
 
 Use `uv run --no-sync` while editing. The next `uv sync` restores the published
@@ -86,7 +86,7 @@ that remote CI has passed.
 
 ## Local verification baseline
 
-Shadow's final local suite passed **204 tests**, with Ruff lint/format and
+Shadow's final local suite passed **205 tests**, with Ruff lint/format and
 `uv lock --check` passing. The publication audit found no credentials, generated
 binaries, participant recordings or model weights among the candidate shadow
 changes. Full and targeted MyoSuite pre-commit hooks passed before the core commit
