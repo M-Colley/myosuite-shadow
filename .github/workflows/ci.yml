@@ -28,7 +28,7 @@ jobs:
       MYOSUITE_REPOSITORY: ${{ inputs.myosuite_repository || vars.MYOSUITE_REPOSITORY || 'MyoHub/myosuite' }}
       MYOSUITE_REF: ${{ inputs.myosuite_ref || vars.MYOSUITE_REF || '87c1896b12b99683aecc83d6aab00cc66243a50f' }}
       MYO_SIM_REPOSITORY: ${{ vars.MYO_SIM_REPOSITORY || 'fl0fischer/myo_sim-v0.3' }}
-      MYO_SIM_REF: ${{ vars.MYO_SIM_REF || '5e43d81c7be2a5fca7e2f8da883668e67516f1c1' }}
+      MYO_SIM_REF: ${{ vars.MYO_SIM_REF || '8fd68e66e9e6786d6ebcca8e28cc816a2fb1429c' }}
       MYO_SIM_TOKEN: ${{ secrets.MYO_SIM_TOKEN }}
     defaults:
       run:
