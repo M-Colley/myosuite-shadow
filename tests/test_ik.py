@@ -53,24 +53,26 @@ def test_tracks_myoarm_reaches_on_its_couplings(arm: mujoco.MjModel) -> None:
     solved = np.array([r.qpos for r in results])
     adr = arm.jnt_qposadr[independent_hinges(arm)]
     assert np.degrees(np.abs(solved[5:, adr] - qpos[5:, adr])).max() < 0.5
-    gh_adr = int(arm.joint("gh_joint_r").qposadr[0])
-    dots = np.clip(
-        np.abs(
-            np.sum(
-                solved[5:, gh_adr : gh_adr + 4] * qpos[5:, gh_adr : gh_adr + 4],
-                axis=1,
-            )
-        ),
-        0.0,
-        1.0,
-    )
-    assert np.degrees(2.0 * np.arccos(dots)).max() < 0.5
+    if mujoco.mj_name2id(arm, mujoco.mjtObj.mjOBJ_JOINT, "gh_joint_r") >= 0:
+        gh_adr = int(arm.joint("gh_joint_r").qposadr[0])
+        dots = np.clip(
+            np.abs(
+                np.sum(
+                    solved[5:, gh_adr : gh_adr + 4] * qpos[5:, gh_adr : gh_adr + 4],
+                    axis=1,
+                )
+            ),
+            0.0,
+            1.0,
+        )
+        assert np.degrees(2.0 * np.arccos(dots)).max() < 0.5
     gh_slides = [
         int(arm.jnt_qposadr[j])
         for j in range(arm.njnt)
         if arm.joint(j).name.startswith(("gh_ap_", "gh_si_", "gh_ml_"))
     ]
-    np.testing.assert_allclose(solved[:, gh_slides], 0.0, atol=1e-12)
+    if gh_slides:
+        np.testing.assert_allclose(solved[:, gh_slides], 0.0, atol=1e-12)
     projected = solved.copy()
     project_joint_couplings(JointCouplings.from_model(arm), projected)
     np.testing.assert_allclose(projected, solved, atol=1e-12)

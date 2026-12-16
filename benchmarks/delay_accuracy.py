@@ -52,10 +52,20 @@ def main() -> None:
     ]
     ref_act = np.array([r.activation for r in ref_frames])
     ref_tau = np.array([r.joint_torque for r in ref_frames])
-    gh_adr = int(model.joint("gh_joint_r").dofadr[0])
-    gh_slice = slice(gh_adr, gh_adr + 3)
+    joint_names = {model.joint(j).name for j in range(model.njnt)}
+    if "gh_joint_r" in joint_names:
+        gh_adr = int(model.joint("gh_joint_r").dofadr[0])
+        gh_dofs = np.arange(gh_adr, gh_adr + 3)
+    else:
+        gh_dofs = np.array(
+            [
+                int(model.joint(n).dofadr[0])
+                for n in ("elv_angle_r", "shoulder_elv_r", "shoulder_rot_r")
+            ],
+            dtype=int,
+        )
     el_dof = int(model.joint("elbow_flexion_r").dofadr[0])
-    peak_gh = float(np.linalg.norm(ref_tau[:, gh_slice], axis=1).max())
+    peak_gh = float(np.linalg.norm(ref_tau[:, gh_dofs], axis=1).max())
     peak_el = float(np.abs(ref_tau[:, el_dof]).max())
     print(
         f"myoArm, {len(idx)} frames at {args.rate:g} Hz, peak torque shoulder "
@@ -65,7 +75,7 @@ def main() -> None:
     def errors(k: np.ndarray, act: np.ndarray, tau: np.ndarray) -> tuple:
         keep = (k >= EDGE) & (k < len(idx) - EDGE)
         a = float(np.sqrt(np.mean((act[keep] - ref_act[k[keep]]) ** 2)))
-        gh_diff = tau[keep, gh_slice] - ref_tau[k[keep], gh_slice]
+        gh_diff = tau[keep][:, gh_dofs] - ref_tau[k[keep]][:, gh_dofs]
         ts = float(np.sqrt(np.mean(np.sum(gh_diff**2, axis=1))))
         te = float(
             np.sqrt(np.mean((tau[keep, el_dof] - ref_tau[k[keep], el_dof]) ** 2))
