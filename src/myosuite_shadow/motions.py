@@ -9,7 +9,6 @@ from myosuite_shadow._myo_sim import require_myo_sim
 
 require_myo_sim()
 
-from myo_sim.physics.gh_kinematics import holzbaur_to_gh_quat  # noqa: E402
 from myo_sim.physics.joint_coupling import (  # noqa: E402
     JointCouplings,
     project_joint_couplings,
@@ -115,12 +114,15 @@ def reaching_motion(
         traj = np.concatenate(poses)[:n_total]
         if n_hinge:
             qpos[:, model.jnt_qposadr[joints]] = traj[:, :n_hinge]
-        for k, (j, side) in enumerate(gh_joints):
-            qa = int(model.jnt_qposadr[j])
-            ang = traj[:, n_hinge + 3 * k : n_hinge + 3 * (k + 1)]
-            qpos[:, qa : qa + 4] = holzbaur_to_gh_quat(
-                ang[:, 0], ang[:, 1], ang[:, 2], side=side
-            )
+        if n_gh:
+            from myo_sim.physics.gh_kinematics import holzbaur_to_gh_quat
+
+            for k, (j, side) in enumerate(gh_joints):
+                qa = int(model.jnt_qposadr[j])
+                ang = traj[:, n_hinge + 3 * k : n_hinge + 3 * (k + 1)]
+                qpos[:, qa : qa + 4] = holzbaur_to_gh_quat(
+                    ang[:, 0], ang[:, 1], ang[:, 2], side=side
+                )
     project_joint_couplings(JointCouplings.from_model(model), qpos)
     return qpos
 

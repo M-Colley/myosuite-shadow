@@ -19,10 +19,11 @@ def test_reaches_stay_in_range_and_on_the_couplings(arm: mujoco.MjModel) -> None
     q = qpos[:, arm.jnt_qposadr[joints]]
     assert (q >= lo + 0.2 * (hi - lo) - 1e-12).all()
     assert (q <= hi - 0.2 * (hi - lo) + 1e-12).all()
-    gh_adr = int(arm.joint("gh_joint_r").qposadr[0])
-    gh_q = qpos[:, gh_adr : gh_adr + 4]
-    np.testing.assert_allclose(np.linalg.norm(gh_q, axis=1), 1.0, atol=1e-12)
-    assert np.ptp(gh_q, axis=0).max() > 0.2
+    if mujoco.mj_name2id(arm, mujoco.mjtObj.mjOBJ_JOINT, "gh_joint_r") >= 0:
+        gh_adr = int(arm.joint("gh_joint_r").qposadr[0])
+        gh_q = qpos[:, gh_adr : gh_adr + 4]
+        np.testing.assert_allclose(np.linalg.norm(gh_q, axis=1), 1.0, atol=1e-12)
+        assert np.ptp(gh_q, axis=0).max() > 0.2
     projected = qpos.copy()
     project_joint_couplings(JointCouplings.from_model(arm), projected)
     np.testing.assert_allclose(projected, qpos, atol=1e-12)

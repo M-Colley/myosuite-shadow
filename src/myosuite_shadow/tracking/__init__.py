@@ -1,5 +1,14 @@
 """Tracker acquisition and calibrated 2D-to-3D reconstruction."""
 
+from .cabin_capture import (
+    CabinExtrinsicStabilizer,
+    OneEuroPoseFilter,
+    Sam3DBodyRuntime,
+    Sam3DBodyRuntimeConfig,
+    rts_smooth_tracker_frames,
+    select_runtime_device_and_attention,
+    solve_kabsch_se3,
+)
 from .frames import (
     ClockMapping,
     Registration,
@@ -26,12 +35,16 @@ from .sapiens2 import (
 )
 
 __all__ = [
+    "CabinExtrinsicStabilizer",
     "ClockMapping",
+    "OneEuroPoseFilter",
     "QUEST_FULL_JOINTS",
     "QUEST_UPPER_JOINTS",
     "QuestDecoder",
     "RawFrameWriter",
     "Registration",
+    "Sam3DBodyRuntime",
+    "Sam3DBodyRuntimeConfig",
     "TrackerFrame",
     "UdpSource",
     "fit_registration",
@@ -41,6 +54,9 @@ __all__ = [
     "read_sapiens2",
     "reconstruct_depth",
     "reconstruct_multiview",
+    "rts_smooth_tracker_frames",
+    "select_runtime_device_and_attention",
+    "solve_kabsch_se3",
     "fit_clock_mapping",
     "MHR70_JOINT_NAMES",
     "QuestClockSynchronizer",
