@@ -1,4 +1,4 @@
-"""Auditable external recordings and deterministic regression of recorded studies."""
+"""Auditable external recordings and deterministic regression of recorded sessions."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from myosuite_shadow.acquisition import TrackedSession
 from myosuite_shadow.live import LiveShadowModel
 from myosuite_shadow.log import model_sha256, package_provenance, read_session
 from myosuite_shadow.pipeline import ShadowModel
+from myosuite_shadow.probes import validate_probes
 from myosuite_shadow.references import compare_reference, load_reference, process_emg
-from myosuite_shadow.study import validate_probes
 from myosuite_shadow.tracking import Registration, read_frames
 from myosuite_shadow.tracking_config import load_tracking_setup
 

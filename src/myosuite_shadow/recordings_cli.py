@@ -1,4 +1,4 @@
-"""Freeze, audit or reprocess externally stored study recordings."""
+"""Freeze, audit or reprocess externally stored recordings."""
 
 from __future__ import annotations
 

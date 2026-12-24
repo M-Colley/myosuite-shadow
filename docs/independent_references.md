@@ -60,7 +60,7 @@ matching physical units, excludes poor-quality model estimates, and reports pair
 counts, bias, RMSE and existing concordance. It does not add population statistics
 or arbitrary pass thresholds. A model input force reused as a reference is not an
 independent measurement. For maximal dynamometer probes use the existing
-`study.validate_probes` posture-matched workflow and separate calibration rows.
+`probes.validate_probes` posture-matched workflow and separate calibration rows.
 
 `process_emg(stream, sampling_hz=..., max_gap_s=...)` delegates to existing envelope
 and median-frequency functions for each intact epoch. Missing data, role breaks

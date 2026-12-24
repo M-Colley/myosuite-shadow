@@ -2,11 +2,12 @@
 
 ## 0.3.0 (unreleased)
 
-- **Reusable studies.** Frozen study definitions and durable trial journals bind
-  acquisition to explicit participant/run identities. Trial analysis preserves
-  missing coverage, pauses and quality exclusions. A local immutable result catalog
-  compares compatible outcomes at participant level; declared lineage/split checks
-  guard future learning against reused inputs and participant leakage.
+- **Renamed module.** `myosuite_shadow.study` is now `myosuite_shadow.probes`: it
+  compares MVC probes with the model and holds no study protocol. The command
+  `myosuite-shadow-validate` is unchanged.
+
+- **Capture guard.** `track_cli.run` accepts a guard that can refuse, annotate and
+  bind a capture. Experiment code uses it from outside this package.
 
 - **External recording regression.** Freezes hashes and compiled model identity,
   checks annotated raw quality and restarts, and compares accepted poses plus
@@ -15,7 +16,7 @@
   Force/torque and EMG adapters use declared units, instrument calibration, clock
   mapping and held-out roles; missing/gap samples do not become comparisons.
 
-- **Study preflight.** Checks required landmark observability on declared task
+- **Acquisition preflight.** Checks required landmark observability on declared task
   DOFs and postures, allowing free nuisance motion unless explicitly fixed.
   Reports model/configuration hashes, resolved settings, registration, declared
   calibrations and optional measured Quest clock continuity before acquisition.

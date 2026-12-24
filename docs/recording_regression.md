@@ -208,7 +208,7 @@ design decision.
 For maximal dynamometer probes, use `kind: "mvc_probes"`, `independent: true`
 and a frozen probe CSV with artifact role `validation`
 with `time,joint,measured_torque,role,qpos_i`. The harness delegates to
-`study.validate_probes`, which evaluates measured postures and excludes calibration
+`probes.validate_probes`, which evaluates measured postures and excludes calibration
 rows. Use the existing study calibration workflow for participant parameters;
 this harness does not fit held-out results or replace participant calibration.
 

@@ -25,7 +25,7 @@ def initialize(
     source: str = "unity",
     person_id: str = "P01",
 ) -> Path:
-    """Export a reference model and an explicit, editable study configuration."""
+    """Export a reference model and an explicit, editable configuration."""
     from myosuite_shadow.body_profiles import load_body_profile
 
     body = load_body_profile(profile)

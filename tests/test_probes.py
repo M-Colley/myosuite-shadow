@@ -12,7 +12,7 @@ import pytest
 
 from myosuite_shadow import ShadowModel, ShadowModelConfig
 from myosuite_shadow.log import read_session
-from myosuite_shadow.study import validate_probes
+from myosuite_shadow.probes import validate_probes
 from myosuite_shadow.validation import emg_median_frequency, mvc_capacity, sample_at
 
 

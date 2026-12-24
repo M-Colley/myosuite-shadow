@@ -1,4 +1,4 @@
-"""Explicit instrument adapters and alignment for independent study measurements."""
+"""Explicit instrument adapters and alignment for independent measurements."""
 
 from __future__ import annotations
 

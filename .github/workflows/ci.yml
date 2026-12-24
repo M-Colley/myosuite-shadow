@@ -125,8 +125,6 @@ jobs:
           require_myo_sim();
           assert package_provenance(('myosuite',))['myosuite']['commit'] == os.environ['MYOSUITE_REF']"
       - run: uv run --no-sync python -m pytest
-      - name: Installed study command is available
-        run: uv run --no-sync myosuite-shadow-studies --help
       - name: Installed live body command is available
         run: uv run --no-sync myosuite-shadow-body --help
       - name: Benchmarks still run
