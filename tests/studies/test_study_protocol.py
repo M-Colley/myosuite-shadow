@@ -57,7 +57,7 @@ def test_definition_normalizes_and_copies_without_changing_identity(tmp_path):
         "max_gap_s": 0.1,
         "min_coverage": 0.9,
         "max_rejected_fraction": 0.1,
-        "reject_flags": 511,
+        "reject_flags": 1023,
         "require_tracking": True,
     }
     assert definition.data["requirements"]["required_calibrations"] == []

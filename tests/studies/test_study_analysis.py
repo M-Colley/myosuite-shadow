@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from myosuite_shadow.flags import Flag
 from myosuite_shadow_studies import analysis as study_analysis
 from myosuite_shadow_studies.protocol import StudyDefinition, TrialJournal
 
@@ -139,6 +140,17 @@ def test_missing_samples_and_flags_do_not_become_zero_values(run):
     assert "tracking_evidence_missing" in a["quality"]["issues"]
     assert b["quality"]["status"] != "usable"
     assert b["quality"]["flag_counts"]["256"] == 6
+
+
+def test_default_quality_rejects_unexplained_root_residuals(run):
+    journal, _, root, session = run
+    accept_all(root)
+    session.flags[12:18] = int(Flag.ROOT_RESIDUAL)
+    complete(journal)
+    b = study_analysis.study_report(journal.path)["trials"][1]
+    assert b["quality"]["flag_counts"]["512"] == 6
+    assert b["quality"]["eligible_estimates"] == 4
+    assert b["outcomes"]["loading"]["value"] is None
 
 
 @pytest.mark.parametrize(

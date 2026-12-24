@@ -10,7 +10,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from myosuite_shadow import ShadowModel, ShadowModelConfig
+from myosuite_shadow import Flag, ShadowModel, ShadowModelConfig
 from myosuite_shadow.log import read_session
 from myosuite_shadow.probes import validate_probes
 from myosuite_shadow.validation import emg_median_frequency, mvc_capacity, sample_at
@@ -77,6 +77,12 @@ def test_independent_probes_exclude_calibration_and_tracking_gaps(
     assert report["probes"][2]["exclusion"] == "tracking_gap_or_quality"
     assert report["metrics"][0]["n"] == 2
     json.dumps(report, allow_nan=False)
+    flagged = read_session(log_dir)
+    flagged.columns["flags"][:] = int(Flag.ROOT_RESIDUAL)
+    torque = mvc_capacity(
+        flagged, flagged.load_model(log_dir), "r_elbow_flex", [0.2], [[1.2]]
+    )
+    assert np.isnan(torque).all()
     other = mujoco.MjModel.from_xml_string(
         '<mujoco><worldbody><body><joint/><geom size=".1"/></body></worldbody></mujoco>'
     )

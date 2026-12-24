@@ -271,6 +271,7 @@ def compare_reference(
         | Flag.GLITCH
         | Flag.NOT_SOLVED
         | Flag.INFERRED
+        | Flag.ROOT_RESIDUAL
     )
     keep = (
         np.isfinite(measured)
