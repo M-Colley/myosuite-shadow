@@ -22,6 +22,8 @@ Archive the shadow revision, lockfile, prepared model, acquisition configuration
 and protocol. Session provenance records dependency/source commits and dirty
 state. `myosuite-shadow` runs replay/report tools, `myosuite-shadow-track` runs
 acquisition and `myosuite-shadow-validate` evaluates independent probes.
+`myosuite-shadow-preflight` checks study configuration and geometry;
+`myosuite-shadow-recordings` freezes, audits and reprocesses external recordings.
 
 ## Optional editable MyoSuite development
 
@@ -85,15 +87,21 @@ that remote CI has passed.
 
 ## Local verification baseline
 
-Shadow's final local suite passed **205 tests**, with Ruff lint/format and
+Shadow's combined local suite passed **459 tests** (Linux, Python 3.12, 2026-12-24), with Ruff lint/format and
 `uv lock --check` passing. The publication audit found no credentials, generated
 binaries, participant recordings or model weights among the candidate shadow
 changes. Full and targeted MyoSuite pre-commit hooks passed before the core commit
 was pushed.
 
+The reusable-study layer adds durable protocol/trial journals, trial coverage
+and outcome reports, participant/study contrasts and declared-lineage checks.
+Its fixtures are synthetic. All 54 paired core regressions pass in the frozen
+environment; real participant accuracy remains unvalidated. The installed
+`myosuite-shadow-studies` command is exercised in CI.
+
 The combined MyoSuite checks on Windows, Python 3.12.7, MuJoCo 3.17.0 and NumPy
-2.5.4 produced **351 passed, 4 expected failures and 5 failures**, including the
-33 study-support tests. The five failures are four parity mismatches and a
+2.5.4 produced **372 passed, 4 expected failures and 5 failures**, including the
+54 study-support tests. The five failures are four parity mismatches and a
 registry check requiring unavailable KIT clips 971/972. All five were reproduced
 against the unchanged original `dev` checkout at
 `87f8ac4adb3498cefbbbb6b0fcabb76d16475d4f`, with tracked files clean and imports

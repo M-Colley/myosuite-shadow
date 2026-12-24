@@ -57,7 +57,6 @@ from myosuite_shadow.clock import now
 from myosuite_shadow.flags import Flag
 from myosuite_shadow.log import (
     MODEL,
-    RECORD,
     SessionWriter,
     model_sha256,
     replay_operations,
@@ -158,8 +157,13 @@ class ShadowModelConfig:
     reserve_limit: float = 1.0
     log_contact_bodies: tuple[str, ...] = ()
     checkpoint_every: float = 5.0
+    root_residual_force_limit: float | None = None  # N, per free-root force norm
+    root_residual_moment_limit: float | None = None  # N m, free-root moment norm
 
     def __post_init__(self) -> None:
+        for limit in (self.root_residual_force_limit, self.root_residual_moment_limit):
+            if limit is not None and (not np.isfinite(limit) or limit < 0):
+                raise ValueError("root residual limits must be finite and nonnegative")
         if self.gap_load not in ("rest", "hold"):
             raise ValueError(
                 f"gap_load must be 'rest' or 'hold', got {self.gap_load!r}"
@@ -325,6 +329,9 @@ class ShadowModel:
         )
         self.config = dataclasses.replace(config, optimization=self.optimizer.config)
         self._closed = False
+        self._closing = False
+        self._remaining_sinks = list(self.sinks)
+        self._final_event = None
         self._initial_fatigue_logged = False
         muscles = model.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE
         self.fatigue = (
@@ -353,7 +360,7 @@ class ShadowModel:
         Fatigue keeps integrating: the next estimate's load covers the time
         since the previous estimate, unless the pause exceeds ``max_gap``.
         """
-        if self._closed:
+        if self._closed or self._closing:
             raise RuntimeError("the shadow model is closed")
         if _record and self.log is not None:
             self.log.write_operation("reset")
@@ -408,7 +415,7 @@ class ShadowModel:
             the optimization is skipped.
         """
         start = time.perf_counter()
-        if self._closed:
+        if self._closed or self._closing:
             raise RuntimeError("the shadow model is closed")
         raw = np.array(qpos, dtype=np.float64)
         ext = None if external_qfrc is None else np.array(external_qfrc, dtype=float)
@@ -497,17 +504,61 @@ class ShadowModel:
         )
         reserve = float(np.abs(res.reserve[~self._reaction]).max(initial=0.0))
         residual = float(np.abs(res.reserve[self._free]).max(initial=0.0))
-        if res.status != "solved":
+        tolerance = max(1e-8, 10 * self.config.optimization.tolerance)
+        muscles = self.model.actuator_dyntype == mujoco.mjtDyn.mjDYN_MUSCLE
+        valid_candidate = (
+            res.status == "solved"
+            and np.isfinite(res.activation).all()
+            and np.all(res.activation[muscles] >= -tolerance)
+            and np.all(res.activation[muscles] <= 1 + tolerance)
+        )
+        if not valid_candidate:
             flags |= Flag.NOT_SOLVED
+        support_valid = True
+        for j in np.flatnonzero(self.model.jnt_type == mujoco.mjtJoint.mjJNT_FREE):
+            dof_start = int(self.model.jnt_dofadr[j])
+            for offset, limit in (
+                (0, self.config.root_residual_force_limit),
+                (3, self.config.root_residual_moment_limit),
+            ):
+                if limit is not None:
+                    first = dof_start + offset
+                    value = np.linalg.norm(res.reserve[first : first + 3])
+                    if not np.isfinite(value) or value > limit:
+                        support_valid = False
+        if not support_valid:
+            flags |= Flag.ROOT_RESIDUAL
+        valid_load = valid_candidate and support_valid
         if reserve > self.config.reserve_limit:
             flags |= Flag.CAPACITY_EXCEEDED
         mf = None
         if f is not None:
-            load = res.activation[f.muscle_ids]
-            if np.isfinite(load).all():
-                if self._fatigue_time is not None and state.time > self._fatigue_time:
-                    f.compute_act(load, dt=state.time - self._fatigue_time)
-                self._fatigue_time, self._load = state.time, load.copy()
+            if valid_load:
+                load = np.clip(res.activation[f.muscle_ids], 0.0, 1.0)
+            else:
+                # A solver candidate is not evidence of muscle loading.
+                load = (
+                    self._load.copy()
+                    if self.config.gap_load == "hold" and self._load is not None
+                    else np.zeros(len(f.muscle_ids))
+                )
+            if self._fatigue_time is not None and state.time > self._fatigue_time:
+                dt = state.time - self._fatigue_time
+                f.compute_act(load, dt=dt)
+                if not valid_load:
+                    self._pending_gap += dt
+                    flags |= Flag.AFTER_GAP
+                    self.mark(
+                        "optimization_gap",
+                        from_time=self._fatigue_time,
+                        to_time=state.time,
+                        assumed_load=self.config.gap_load,
+                        solver_status=str(res.status),
+                        quality_flags=int(flags),
+                    )
+            self._fatigue_time = state.time
+            if valid_load or self._load is None:
+                self._load = load.copy()
             mf = np.zeros(self.model.nu)
             mf[f.muscle_ids] = f.MF
         frame = ShadowFrame(
@@ -538,7 +589,7 @@ class ShadowModel:
             unix: Wall-clock time of the event (default now).
             **data: JSON-serialisable details.
         """
-        if self._closed:
+        if self._closed or self._closing:
             raise RuntimeError("the shadow model is closed")
         if unix is None:
             stamp = now()
@@ -553,6 +604,30 @@ class ShadowModel:
             self.log.write_event(stamp, self._last_pose, label, data)
         for sink in self.sinks:
             sink.event(stamp, label, data)
+
+    def _mark_final_event(self, label: str, **data: Any) -> None:
+        """Retain CSV/fanout progress for the live runner's retryable summary."""
+        if self._final_event is None:
+            self._final_event = {
+                "unix": now(),
+                "time": self._last_pose,
+                "label": label,
+                "data": data,
+                "recorded": False,
+                "sink": 0,
+            }
+        event = self._final_event
+        if not event["recorded"]:
+            if self.log is not None:
+                self.log.write_final_event(
+                    event["unix"], event["time"], event["label"], event["data"]
+                )
+            event["recorded"] = True
+        while event["sink"] < len(self.sinks):
+            self.sinks[event["sink"]].event(
+                event["unix"], event["label"], event["data"]
+            )
+            event["sink"] += 1
 
     # ------------------------------------------------------------------
     # Checkpoints
@@ -637,45 +712,65 @@ class ShadowModel:
             ValueError: If *model* is not the session's model.
         """
         log_dir = Path(log_dir)
-        record = json.loads((log_dir / RECORD).read_text(encoding="utf-8"))
+        record = SessionWriter.read_record(log_dir)
         if model is None:
             model = mujoco.MjModel.from_binary_path(str(log_dir / MODEL))
         if model_sha256(model) != record["model_sha256"]:
             raise ValueError("model differs from the session's (model_sha256)")
         self = cls.__new__(cls)
         self._setup(model, ShadowModelConfig.from_dict(record["config"]), sinks)
-        self.log, checkpoint, pending, operations = SessionWriter.reopen(
-            log_dir,
-            model.nv,
-            fatigue_count=None
-            if self.fatigue is None
-            else len(self.fatigue.muscle_ids),
-        )
-        self._restore(checkpoint["state"])
-        nq, nv = model.nq, model.nv
-        inputs = []
-        for row in pending:
-            values = [float(v) if v != "" else None for v in row]
-            qpos = np.array(values[4 : 4 + nq])
-            ext = np.array(values[4 + nq : 4 + nq + nv])
-            evaluation = values[4 + nq + nv] if len(values) > 4 + nq + nv else None
-            inputs.append(
-                (values[0], qpos, ext, int(values[3]), values[2], values[1], evaluation)
+        self.log = None
+        try:
+            self.log, checkpoint, pending, operations = SessionWriter.reopen(
+                log_dir,
+                model.nv,
+                fatigue_count=None
+                if self.fatigue is None
+                else len(self.fatigue.muscle_ids),
             )
-        list(replay_operations(self, inputs, operations))
-        self.mark("resumed", replayed_inputs=len(pending))
+            self._restore(checkpoint["state"])
+            nq, nv = model.nq, model.nv
+            inputs = []
+            for row in pending:
+                values = [float(v) if v != "" else None for v in row]
+                qpos = np.array(values[4 : 4 + nq])
+                ext = np.array(values[4 + nq : 4 + nq + nv])
+                evaluation = values[4 + nq + nv] if len(values) > 4 + nq + nv else None
+                inputs.append(
+                    (
+                        values[0],
+                        qpos,
+                        ext,
+                        int(values[3]),
+                        values[2],
+                        values[1],
+                        evaluation,
+                    )
+                )
+            list(replay_operations(self, inputs, operations))
+            self.mark("resumed", replayed_inputs=len(pending))
+            self.log.commit_recovery(self._state())
+        except BaseException:
+            if self.log is not None:
+                self.log.close_files()
+                self.log = None
+            SessionWriter.restore_recovery(log_dir)
+            self.close()
+            raise
         return self
 
     def close(self) -> None:
         """Write a final checkpoint, close the session log and the sinks."""
         if self._closed:
             return
-        self._closed = True
+        self._closing = True
         if self.log is not None:
             self.log.close(self._state())
             self.log = None
-        for sink in self.sinks:
-            sink.close()
+        while self._remaining_sinks:
+            self._remaining_sinks[0].close()
+            self._remaining_sinks.pop(0)
+        self._closed = True
 
     def _abort(self) -> None:
         """Close log files and sinks after a crash without marking closed."""
@@ -683,10 +778,10 @@ class ShadowModel:
             return
         self._closed = True
         if self.log is not None:
-            self.log.abort()
+            self.log.close_files()
             self.log = None
-        for sink in self.sinks:
-            sink.close()
+        while self._remaining_sinks:
+            self._remaining_sinks.pop(0).close()
 
     def __enter__(self) -> ShadowModel:
         return self

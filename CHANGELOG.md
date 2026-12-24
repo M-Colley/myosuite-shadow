@@ -2,6 +2,24 @@
 
 ## 0.3.0 (unreleased)
 
+- **Reusable studies.** Frozen study definitions and durable trial journals bind
+  acquisition to explicit participant/run identities. Trial analysis preserves
+  missing coverage, pauses and quality exclusions. A local immutable result catalog
+  compares compatible outcomes at participant level; declared lineage/split checks
+  guard future learning against reused inputs and participant leakage.
+
+- **External recording regression.** Freezes hashes and compiled model identity,
+  checks annotated raw quality and restarts, and compares accepted poses plus
+  baseline-scheduled estimates. Explicit baseline input loads are retained as
+  inputs. Real/synthetic origins and independent reference roles remain explicit.
+  Force/torque and EMG adapters use declared units, instrument calibration, clock
+  mapping and held-out roles; missing/gap samples do not become comparisons.
+
+- **Study preflight.** Checks required landmark observability on declared task
+  DOFs and postures, allowing free nuisance motion unless explicitly fixed.
+  Reports model/configuration hashes, resolved settings, registration, declared
+  calibrations and optional measured Quest clock continuity before acquisition.
+
 Pins the published MyoSuite source commit
 [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f),
 with optional editable development described in [development.md](docs/development.md).
@@ -12,6 +30,9 @@ MyoSuite release or a completed participant validation.
 - **No GPL dependency.** `repeated_measures_correlation` no longer needs
   `pingouin` (GPL-3.0). It uses `numpy` and `scipy` and returns the same `r`,
   `dof` and `pval`. `ci_low` and `ci_high` are no longer rounded to 2 decimals.
+- **MyoSuite calibration fixes.** The source pin includes corrected endurance
+  censoring at `max_time` and rejects stateless muscle control clamps that would
+  make capped MVC torque predictions incorrect.
 - **Participant acquisition.** Canonical metric 3D frames retain source/person
   identity, tracked/inferred states, source revisions and clock evidence. Quest
   body-API decoding, native sender/clock examples and Sapiens2 308-point imports
@@ -49,10 +70,17 @@ MyoSuite release or a completed participant validation.
   in recovery sidecars before continuing complete records.
   Raw-frame reprocessing refuses to read the session's own acquisition output,
   including filesystem aliases, before changing session files.
+  Sessions from models without actuators retain empty activation arrays through
+  reading, replay, reporting and sensitivity analysis.
+  Resume preserves a durable recovery journal until replay and its checkpoint
+  commit. Interrupted recovery can be retried without losing pending poses;
+  configuration preflight reads original metadata without changing the logs.
 - **Worker lifecycle.** Timed close leaves resources open while the worker is
   active; completed close is idempotent. Health reports age, stale/error status,
   queue and drops. Queued resets preserve order. `drain()` waits explicitly for
   offline processing without stopping the worker.
+  Failed checkpoint, file or sink finalization can be retried. Closing rejects
+  new inputs and retains event progress so the live summary is recorded once.
 - **Study quality.** Per-DOF reserves and required torques identify the joint
   behind a reserve warning; root residuals remain separate. Reports include raw
   tracking acceptance/reasons and protocol-specific JSON thresholds. Recorded

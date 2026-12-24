@@ -189,6 +189,13 @@ unobserved endpoints and gaps as missing; scenario bounds are not confidence
 intervals. See [validation_study.md](docs/validation_study.md) for the evidence
 needed to support claims about people.
 
+Run [study preflight](docs/preflight.md) before acquisition. Keep frozen study
+definitions and trial results with the [reusable study workflow](docs/reusable_studies.md).
+Preserve recordings with the [recording regression workflow](docs/recording_regression.md)
+and compare held-out force, dynamometer or EMG exports using
+[independent references](docs/independent_references.md). These tools retain
+provenance and missing samples; study accuracy requires actual measurements.
+
 ## Historical benchmarks (0.2)
 
 
@@ -238,6 +245,11 @@ reserve grows: in model terms the load cannot be held any longer. Without the
 cap, muscles exceed their remaining capacity by up to 0.19 (0.64 at 40 N m).
 
 ### Full body
+
+The versioned live body bridge connects Quest Unity/WebXR observations to
+shadow and returns anatomical regions to the headset's A/B/C feedback gateway.
+See [live body setup and synthetic round trip](docs/live_body.md) for model
+profiles, measured registration, timing limits, quality gates and replay logs.
 
 On a retargeted KIT walk (MyoFullBody at 100 Hz, with ground reactions; the
 clip is not included here) an update takes 15 ms (median), with a p99 of 56 ms.

@@ -39,6 +39,10 @@ multi-state actuators and artificial body gravity compensation are rejected.
 
 ## Configure and run
 
+Run the [observability and protocol preflight](preflight.md) on the prepared
+configuration and measured task postures before acquisition. Keep the report with
+the session evidence.
+
 The track command accepts a JSON object:
 
 | Field | Meaning |
@@ -120,3 +124,18 @@ missing values outside coverage. Scenario bands are not confidence intervals.
 Raw frames flush separately from model checkpoints and may include additional
 frames after a crash. The accepted pose/decision journal determines live state;
 retain both sets of evidence.
+
+Resume keeps `.resume-recovery.zip` until replay and the recovered checkpoint
+commit. If recovery is interrupted, retry `--resume`: the journal restores the
+original pending inputs before replay. Reporting and sensitivity refuse a session
+with pending recovery. Resume configuration is checked against the original
+record before any restoration changes the session.
+
+If checkpoint writing, file closure or a sink fails during `close()`, correct the
+I/O problem and call `close()` again. The model rejects new inputs once closing
+starts and continues remaining finalization without duplicating the live summary.
+
+After reviewing a recording, use the [recording regression workflow](recording_regression.md)
+to freeze its model, configuration, raw frames and annotations. Include synchronized
+held-out [instrument references](independent_references.md) when available; model
+input loads and repeatability baselines are not independent measurements.

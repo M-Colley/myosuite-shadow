@@ -422,6 +422,54 @@ def test_clock_refresh_resets_derivatives_without_changing_spatial_calibration(s
         assert live.events[-1][0] == "clock_mapping"
 
 
+def test_freshness_mapping_refresh_does_not_reset_a_stable_kinematic_axis(setup):
+    _, solver, live, points = setup
+    axis = {
+        "clock_id": "quest",
+        "source_anchor_s": 0.0,
+        "session_anchor_s": 0.0,
+        "rate": 1.0,
+    }
+    valid_clock = {"clock_id": "quest", "source_anchor_s": 0.0, "uncertainty_s": 0.001}
+    with TrackedSession(live, solver) as session:
+        first = _frame(
+            points,
+            metadata={"clock_mapping": valid_clock, "kinematic_clock_axis": axis},
+        )
+        assert session.submit(first)
+        second = dataclasses.replace(
+            first,
+            sequence=2,
+            time_s=1.03,
+            metadata={
+                "clock_mapping": {**valid_clock, "uncertainty_s": 0.1},
+                "kinematic_clock_axis": axis,
+            },
+        )
+        assert not session.submit(second)
+        assert session.health["last_rejection"] == "clock_uncertainty"
+        changed_clock = {**valid_clock, "source_anchor_s": 1.0}
+        assert session.submit(
+            dataclasses.replace(
+                second, metadata={**first.metadata, "clock_mapping": changed_clock}
+            )
+        )
+        assert live.resets == 0
+        new_axis = {**axis, "source_anchor_s": 0.1, "session_anchor_s": 0.09}
+        assert session.submit(
+            dataclasses.replace(
+                second,
+                sequence=3,
+                time_s=1.06,
+                metadata={
+                    "clock_mapping": changed_clock,
+                    "kinematic_clock_axis": new_axis,
+                },
+            )
+        )
+        assert live.resets == 1
+
+
 def test_fidelity_fallback_cannot_enter_a_high_fidelity_protocol(setup):
     _, solver, live, points = setup
     with TrackedSession(
@@ -481,3 +529,63 @@ def test_resumed_time_ordering_optional_inferred_landmarks_and_held_mass_parity(
     np.testing.assert_allclose(args[2], expected_ext, atol=1e-12)
     with pytest.raises(ValueError):
         AcquisitionConfig(held_mass_kg=True, load_site="hand")
+
+
+def test_reprocessing_uses_injected_receipt_clock_and_finite_values(setup, tmp_path):
+    _, solver, live, points = setup
+    receipt = [500.0]
+    with TrackedSession(
+        live, solver, clock=lambda: receipt[0], raw_dir=tmp_path
+    ) as session:
+        assert session.submit(_frame(points, capture_unix=500, receive_unix=500))
+        receipt[0] = float("nan")
+        with pytest.raises(ValueError, match="clock must be finite"):
+            session.submit(_frame(points, time_s=1.1, sequence=2))
+        assert session.accepted == 1
+    assert len(live.submissions) == 1
+    assert len(_decisions(tmp_path)) == 1
+
+
+def test_default_clock_uses_now_at_call_time(setup, monkeypatch):
+    _, solver, live, points = setup
+    with TrackedSession(live, solver) as session:
+        monkeypatch.setattr("myosuite_shadow.acquisition.now", lambda: 501.0)
+        assert session.submit(_frame(points, capture_unix=501, receive_unix=501))
+
+
+@pytest.mark.parametrize("bad", [np.array([1]), np.array([np.nan, 1])])
+def test_external_load_provider_validates_before_accepted_decision(
+    setup, tmp_path, bad
+):
+    _, solver, live, points = setup
+    with TrackedSession(
+        live, solver, external_loads=lambda t, q: bad, raw_dir=tmp_path
+    ) as session:
+        with pytest.raises(ValueError, match="finite model.nv"):
+            session.submit(_frame(points))
+        assert session.accepted == 0
+    assert not live.submissions and not _decisions(tmp_path)
+    assert len(list(read_frames(tmp_path / "tracking.jsonl"))) == 1
+
+
+def test_external_load_provider_is_accepted_frame_only_and_excludes_held_mass(setup):
+    _, solver, live, points = setup
+    calls = []
+
+    def provider(time_s, qpos):
+        calls.append((time_s, qpos.copy()))
+        return [1.0, 2.0]
+
+    with pytest.raises(ValueError, match="held mass"):
+        TrackedSession(
+            live,
+            solver,
+            external_loads=provider,
+            config=AcquisitionConfig(held_mass_kg=1, load_site="hand"),
+        )
+    with TrackedSession(live, solver, external_loads=provider) as session:
+        assert not session.submit(_frame(points, positions={}))
+        assert session.submit(_frame(points, sequence=2, time_s=1.1))
+    assert len(calls) == 1 and calls[0][0] == 1.1
+    np.testing.assert_allclose(calls[0][1], _POSE, atol=1e-5)
+    np.testing.assert_array_equal(live.submissions[0][0][2], [1.0, 2.0])
