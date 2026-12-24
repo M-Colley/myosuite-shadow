@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 
 import mujoco
 import numpy as np
@@ -16,6 +17,7 @@ from myosuite.core.muscle_conditions import CumulativeFatigue
 from myosuite_shadow import ShadowModel, ShadowModelConfig
 from myosuite_shadow.biomechanics.streaming_kinematics import StreamingKinematics
 from myosuite_shadow.flags import Flag
+from myosuite_shadow.pipeline import configure_optimizer
 
 
 def _hold(model, load: float, limits: bool, seconds: float = 120.0, rate: float = 20.0):
@@ -214,3 +216,45 @@ def test_config_round_trips_through_a_dict() -> None:
         log_contact_bodies=("calcn_r",),
     )
     assert ShadowModelConfig.from_dict(dataclasses.asdict(config)) == config
+
+
+_SOCKET_AND_GIRDLE = """
+<mujoco><worldbody><body>
+  <joint name="acromioclavicular_r2_r" axis="0 1 0"/>
+  <geom type="capsule" fromto="0 0 0 .3 0 0" size=".02" mass="1"/>
+  <body pos=".3 0 0">
+    <joint name="gh_ap_r" type="slide" axis="0 0 1"/>
+    <joint name="elbow" axis="0 1 0"/>
+    <geom type="capsule" fromto="0 0 0 .3 0 0" size=".02" mass="1"/>
+  </body></body></worldbody>
+  <actuator><motor joint="acromioclavicular_r2_r" gear="10"/>
+    <motor joint="elbow" gear="10"/></actuator>
+</mujoco>"""
+
+
+def test_configure_optimizer_weights_socket_and_girdle_reserves() -> None:
+    model = mujoco.MjModel.from_xml_string(_SOCKET_AND_GIRDLE)
+    optimizer, _, reaction = configure_optimizer(model)
+    assert optimizer.config.reserve_weight == (0.01, 0.0, 1.0)
+    np.testing.assert_array_equal(reaction, [True, True, False])
+
+    # Logged settings, before (scaled forces, no weights) and after JSON, replay alike.
+    zero = np.zeros(3)
+    expected = optimizer.solve(zero, zero, zero)
+    force = np.array(optimizer.config.reserve_optimal_force) * [10.0, 1.0, 1.0]
+    old = StaticOptimizationConfig(reserve_optimal_force=tuple(force))
+    logged = json.loads(
+        json.dumps(dataclasses.asdict(ShadowModelConfig(optimization=optimizer.config)))
+    )
+    new = ShadowModelConfig.from_dict(logged).optimization
+    assert new == optimizer.config
+    for config in (old, new):
+        again = configure_optimizer(model, config)[0].solve(zero, zero, zero)
+        np.testing.assert_allclose(again.activation, expected.activation, atol=1e-9)
+        np.testing.assert_allclose(again.reserve, expected.reserve, atol=1e-7)
+
+
+def test_explicit_reserve_weight_is_kept() -> None:
+    model = mujoco.MjModel.from_xml_string(_SOCKET_AND_GIRDLE)
+    config = StaticOptimizationConfig(reserve_weight=0.5)
+    assert configure_optimizer(model, config)[0].config.reserve_weight == (0.5,) * 3

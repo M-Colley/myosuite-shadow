@@ -30,7 +30,7 @@ dependencies = [
   # Runtime requires myo-sim >= 0.3.0 (enforced in myosuite_shadow._myo_sim).
   # The pinned MyoSuite commit still declares an exact older myo-sim, so 0.3.0 is
   # set in [tool.uv] override-dependencies. Declaring it here would make pip fail.
-  "myosuite @ git+https://github.com/MyoHub/myosuite.git@9e80ef3d688d36d9607dc265bb7c16c39c0ff66d",
+  "myosuite @ git+https://github.com/MyoHub/myosuite.git@f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f",
 ]
 
 [project.optional-dependencies]

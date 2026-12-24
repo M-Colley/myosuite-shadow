@@ -9,6 +9,11 @@
   `myosuite_shadow.biomechanics` instead of `myosuite.biomechanics`.
   `StreamingKinematics` now rejects nonfinite timestamps.
 
+- **Public reserve weights.** `configure_optimizer` sets the weights of the glenoid
+  socket and girdle reserves with MyoSuite's `reserve_weight` option instead of
+  private fields. An explicit `reserve_weight` replaces them. Logs written before
+  this change replay with the same weights.
+
 - **Reusable studies.** The separate package `myosuite_shadow_studies` holds frozen
   study definitions, durable trial journals, trial analysis and a local result
   catalog. `myosuite-shadow-studies track` binds a capture to a study run. The
@@ -34,7 +39,7 @@
   calibrations and optional measured Quest clock continuity before acquisition.
 
 Pins the MyoSuite `dev` commit
-[`9e80ef3d688d36d9607dc265bb7c16c39c0ff66d`](https://github.com/MyoHub/myosuite/commit/9e80ef3d688d36d9607dc265bb7c16c39c0ff66d).
+[`f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f`](https://github.com/MyoHub/myosuite/commit/f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f).
 This remains alpha software, not an official MyoSuite release or a completed
 participant validation.
 

@@ -68,9 +68,9 @@ from myo_sim.physics.fatigue import CumulativeFatigue  # noqa: E402
 
 FatigueParams = tuple[tuple[str, float, float, float], ...]
 
-# Scale factor relaxing passive ligamentous/scapulothoracic girdle reserves
-# (sternoclavicular_r1_*, acromioclavicular_*) relative to prime-mover DOFs.
-_GIRDLE_RESERVE_SCALE = 10.0
+# Cost weight of the reserves on passive ligamentous/scapulothoracic girdle DOFs
+# (sternoclavicular_r1_*, acromioclavicular_*): their optimal force counts tenfold.
+_GIRDLE_RESERVE_WEIGHT = 0.01
 
 
 def configure_optimizer(
@@ -83,6 +83,7 @@ def configure_optimizer(
     carry unpenalized glenoid bone reactions, and passive internal scapuloclavicular
     girdle coordinates (``sternoclavicular_r1_*``, ``acromioclavicular_*``) receive
     relaxed reserve compliance when default ``reserve_optimal_force`` scaling is used.
+    An explicit ``reserve_weight`` in *config* replaces both.
 
     Returns:
         ``(optimizer, free_mask, reaction_mask)`` where ``free_mask`` marks floating
@@ -90,7 +91,7 @@ def configure_optimizer(
         passive-girdle DOFs excluded from ``Flag.CAPACITY_EXCEEDED``.
     """
     require_myo_sim()
-    opt = StaticOptimizer(model, config)
+    config = config or StaticOptimizationConfig()
     free = np.zeros(model.nv, dtype=bool)
     for j in np.flatnonzero(model.jnt_type == mujoco.mjtJoint.mjJNT_FREE):
         free[model.jnt_dofadr[j] : model.jnt_dofadr[j] + 6] = True
@@ -104,14 +105,14 @@ def configure_optimizer(
         elif jname.startswith(GIRDLE_SPRING_PREFIXES):
             girdle[dof] = True
 
-    if gh_socket.any():
-        opt._reserve_weight[gh_socket] = 0.0
-    if (config is None or config.reserve_optimal_force is None) and girdle.any():
-        opt._optimal_force[girdle] *= _GIRDLE_RESERVE_SCALE
-        opt.config = dataclasses.replace(
-            opt.config,
-            reserve_optimal_force=tuple(opt._optimal_force.tolist()),
-        )
+    if config.reserve_weight is None:
+        weight = np.ones(model.nv)
+        weight[gh_socket] = 0.0
+        # Explicit optimal forces already state the girdle's reserves.
+        if config.reserve_optimal_force is None:
+            weight[girdle] = _GIRDLE_RESERVE_WEIGHT
+        config = dataclasses.replace(config, reserve_weight=tuple(weight.tolist()))
+    opt = StaticOptimizer(model, config)
     return opt, free, free | gh_socket | girdle
 
 
@@ -200,14 +201,13 @@ class ShadowModelConfig:
             The config.
         """
         values = dict(values)
+        # JSON turns the per-DOF tuples into lists.
         values["optimization"] = StaticOptimizationConfig(
-            **values.get("optimization", {})
+            **{
+                key: tuple(value) if isinstance(value, list) else value
+                for key, value in values.get("optimization", {}).items()
+            }
         )
-        reserve = values["optimization"].reserve_optimal_force
-        if isinstance(reserve, list):
-            values["optimization"] = dataclasses.replace(
-                values["optimization"], reserve_optimal_force=tuple(reserve)
-            )
         values["log_contact_bodies"] = tuple(values.get("log_contact_bodies", ()))
         values["fatigue_params"] = tuple(
             (str(n), float(F), float(R), float(r))
