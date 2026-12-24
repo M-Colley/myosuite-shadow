@@ -18,7 +18,7 @@ myosuite-shadow-body serve --config studies/body-demo/body.json --log-dir logs/b
 In the headset application's environment:
 
 ```powershell
-ff-run serve-shadow --shadow-uri ws://127.0.0.1:9766 --condition C
+ff-study serve-shadow --shadow-uri ws://127.0.0.1:9766 --condition C
 ```
 
 Then send model forward-kinematic landmarks to the gateway's printed URL:

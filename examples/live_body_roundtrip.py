@@ -55,7 +55,7 @@ async def run(headset_python: Path, headset_repo: Path, out_dir: Path) -> None:
                 str(headset_python),
                 "-u",
                 "-m",
-                "fatigue_feedback",
+                "fatigue_feedback_study",
                 "serve-shadow",
                 "--shadow-uri",
                 server.uri,
