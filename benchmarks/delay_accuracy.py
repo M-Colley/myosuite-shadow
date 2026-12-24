@@ -17,7 +17,6 @@ import argparse
 
 import numpy as np
 from myosuite.biomechanics.inverse_dynamics import clip_kinematics
-from myosuite.biomechanics.streaming_kinematics import StreamingKinematics
 
 from myosuite_shadow import (
     ShadowModel,
@@ -26,6 +25,7 @@ from myosuite_shadow import (
     reaching_motion,
 )
 from myosuite_shadow._myo_sim import load_named_model
+from myosuite_shadow.biomechanics.streaming_kinematics import StreamingKinematics
 from myosuite_shadow.pipeline import configure_optimizer
 
 CASES = ((7, 0), (11, 0), (7, 3), (11, 5), (15, 7), (21, 10), (31, 15))

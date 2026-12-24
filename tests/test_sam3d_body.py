@@ -7,9 +7,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from myosuite.biomechanics.camera import PinholeCamera
 from scipy.spatial.transform import Rotation
 
+from myosuite_shadow.biomechanics.camera import PinholeCamera
 from myosuite_shadow.tracking import (
     MHR70_JOINT_NAMES,
     SAM3D_BODY_NUM_KEYPOINTS,

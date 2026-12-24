@@ -14,8 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from myosuite.biomechanics.camera import PinholeCamera
-
+from myosuite_shadow.biomechanics.camera import PinholeCamera
 from myosuite_shadow.log import package_provenance
 from myosuite_shadow.tracking import (
     Pose2D,

@@ -97,13 +97,14 @@ def preflight(
     records the result in this report; it does not update the configuration.
     Observability is local to the supplied postures and declared DOF scales.
     """
-    from myosuite.biomechanics.observability import (
-        independent_dofs,
-        landmark_observability,
-    )
     from myosuite.physics.joint_coupling import (
         JointCouplings,
         project_joint_couplings,
+    )
+
+    from myosuite_shadow.biomechanics.observability import (
+        independent_dofs,
+        landmark_observability,
     )
 
     setup = load_tracking_setup(config_path, offline=not live)
