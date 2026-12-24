@@ -28,7 +28,8 @@ dependencies = [
   "scipy>=1.17",
   "mujoco>=3.16,<5",
   # Runtime requires myo-sim >= 0.3.0 (enforced in myosuite_shadow._myo_sim).
-  # Add "myo-sim>=0.3.0" here once 0.3.0 is published to PyPI.
+  # The pinned MyoSuite commit still declares an exact older myo-sim, so 0.3.0 is
+  # set in [tool.uv] override-dependencies. Declaring it here would make pip fail.
   "myosuite @ git+https://github.com/MyoHub/myosuite.git@87c1896b12b99683aecc83d6aab00cc66243a50f",
 ]
 
@@ -80,6 +81,7 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "src/myosuite_shadow/__init_
 # MuJoCo 4.1 is the reference engine for myo-sim 0.3.0; override MyoSuite's
 # legacy mujoco<4 cap where mujoco-core 4.1 ships binary wheels.
 override-dependencies = [
+  "myo-sim>=0.3.0",
   "mujoco>=4.1,<5; sys_platform != 'darwin' or platform_machine != 'x86_64'",
   "mujoco>=3.16,<4; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]

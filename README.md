@@ -15,11 +15,10 @@ estimates under a minimum-effort assumption. Start with
 
 ## Install
 
-Version 0.3 requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock`), `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f). Specifically, the MyoSuite commit supplies the study-support and observability APIs, and `myo-sim >= 0.3.0` provides spherical glenohumeral kinematics, hand welding, and updated musculoskeletal models. Install the frozen base environment and the `myo_sim` `0.3.0` package:
+Version 0.3 requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock`), `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f). Specifically, the MyoSuite commit supplies the study-support and observability APIs, and `myo-sim >= 0.3.0` provides spherical glenohumeral kinematics, hand welding, and updated musculoskeletal models. Install the frozen environment, which includes `myo-sim` `0.3.0` from PyPI:
 
 ```bash
 uv sync --frozen --extra all --python 3.12
-uv pip install --no-deps --editable ../myo_sim-v0.3
 ```
 
 Archive the shadow revision, `myo_sim` revision, model, configuration, and lockfile for the study. Additionally, see [development.md](docs/development.md) for test execution, editable model development, CI configuration, and verification limits.

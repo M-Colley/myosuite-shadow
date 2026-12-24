@@ -4,11 +4,10 @@ The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock`
 
 ## Frozen installation and local checks
 
-Synchronize the frozen environment and install the `myo_sim` `0.3.0` checkout prior to running checks:
+Synchronize the frozen environment, which includes `myo-sim` `0.3.0` from PyPI, and run the checks:
 
 ```bash
 uv sync --frozen --extra test --python 3.12
-uv pip install --no-deps --editable ../myo_sim-v0.3
 uv lock --check
 uv run --no-sync python -m pytest
 uv run --no-sync python -m ruff check src tests benchmarks examples

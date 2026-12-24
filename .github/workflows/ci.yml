@@ -27,9 +27,6 @@ jobs:
     env:
       MYOSUITE_REPOSITORY: ${{ inputs.myosuite_repository || vars.MYOSUITE_REPOSITORY || 'MyoHub/myosuite' }}
       MYOSUITE_REF: ${{ inputs.myosuite_ref || vars.MYOSUITE_REF || '87c1896b12b99683aecc83d6aab00cc66243a50f' }}
-      MYO_SIM_REPOSITORY: ${{ vars.MYO_SIM_REPOSITORY || 'MyoHub/myo_sim' }}
-      MYO_SIM_REF: ${{ vars.MYO_SIM_REF || '2369a08b5c0457fd6e9d47594899bffad25aced7' }}
-      MYO_SIM_TOKEN: ${{ secrets.MYO_SIM_TOKEN }}
     defaults:
       run:
         working-directory: shadow
@@ -119,16 +116,6 @@ jobs:
           ../myosuite-study-support/myosuite/tests/test_streaming_kinematics.py
           ../myosuite-study-support/myosuite/tests/test_camera_reconstruction.py
           ../myosuite-study-support/myosuite/tests/test_landmark_observability.py
-      - name: Check out paired myo-sim 0.3 source
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ env.MYO_SIM_REPOSITORY }}
-          ref: ${{ env.MYO_SIM_REF }}
-          token: ${{ secrets.MYO_SIM_TOKEN || github.token }}
-          path: myo-sim-v0.3
-          persist-credentials: false
-      - name: Install paired myo-sim 0.3 source
-        run: uv pip install --no-deps ../myo-sim-v0.3
       - name: Verify myo-sim 0.3 and MyoSuite provenance
         run: >-
           uv run --no-sync python -c
