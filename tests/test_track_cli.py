@@ -10,8 +10,9 @@ import mujoco
 import numpy as np
 import pytest
 
-from myosuite_shadow.log import read_session
-from myosuite_shadow.track_cli import main
+from myosuite_shadow import ShadowModel, ShadowModelConfig
+from myosuite_shadow.log import RECOVERY, SessionWriter, read_session
+from myosuite_shadow.track_cli import build_parser, main, run
 from myosuite_shadow.tracking import RawFrameWriter, TrackerFrame
 
 
@@ -72,6 +73,63 @@ def test_offline_raw_frames_have_no_machine_dependent_backlog(
     assert a.columns["skipped"].sum() == 0
     np.testing.assert_array_equal(a.activation, b.activation)
     np.testing.assert_array_equal(a.input_qpos, b.input_qpos)
+
+
+class _Guard:
+    """Records its calls; refuses when told to."""
+
+    def __init__(self, name: str = "a", refuse: bool = False) -> None:
+        self.identity = {"tool": "test", "name": name}
+        self.refuse = refuse
+        self.bound: list[Path] = []
+
+    def check(self, args, setup) -> dict:
+        if self.refuse:
+            raise ValueError("refused by the guard")
+        return {"note": setup.settings["model"]}
+
+    def bind(self, log_dir: Path) -> None:
+        self.bound.append(log_dir)
+
+
+def _guarded(args: list[str], guard: _Guard) -> None:
+    parser = build_parser()
+    run(parser.parse_args(args), parser, guard)
+
+
+def test_guard_annotates_binds_and_is_required_for_resume(elbow, tmp_path, capsys):
+    config, raw = _fixture(elbow, tmp_path)
+    log = tmp_path / "session"
+    args = ["--config", str(config), "--frames", str(raw), "--log-dir", str(log)]
+    guard = _Guard()
+    _guarded(args, guard)
+    metadata = read_session(log).record["metadata"]
+    assert guard.bound == [log]
+    assert metadata["note"] == "subject.mjb"
+    assert metadata["capture_guard"] == guard.identity
+    before = {p.name: p.read_bytes() for p in log.iterdir() if p.is_file()}
+    with pytest.raises(SystemExit):
+        main(args + ["--resume"])
+    assert '"name": "a"' in capsys.readouterr().err
+    other = _Guard("b")
+    with pytest.raises(SystemExit):
+        _guarded(args + ["--resume"], other)
+    with pytest.raises(SystemExit):
+        _guarded(args, guard)
+    assert other.bound == [] and guard.bound == [log]
+    assert before == {p.name: p.read_bytes() for p in log.iterdir() if p.is_file()}
+
+
+def test_guard_refusal_happens_before_capture_or_binding(elbow, tmp_path):
+    config, raw = _fixture(elbow, tmp_path)
+    log = tmp_path / "never_opened"
+    guard = _Guard(refuse=True)
+    with pytest.raises(SystemExit):
+        _guarded(
+            ["--config", str(config), "--frames", str(raw), "--log-dir", str(log)],
+            guard,
+        )
+    assert guard.bound == [] and not log.exists()
 
 
 def test_resume_config_is_checked_before_modifying_session_files(
@@ -221,3 +279,44 @@ def test_resume_validates_registration_and_load_site_before_changing_session(
             ]
         )
     assert before == {p.name: p.read_bytes() for p in log.iterdir() if p.is_file()}
+
+
+def test_pending_recovery_cli_preflight_is_readonly_then_valid_resume_keeps_inputs(
+    elbow: mujoco.MjModel, tmp_path: Path
+) -> None:
+    config, _ = _fixture(elbow, tmp_path)
+    settings = json.loads(config.read_text())
+    settings["shadow"]["checkpoint_every"] = 1000
+    config.write_text(json.dumps(settings))
+    log = tmp_path / "session"
+    shadow = ShadowModel(
+        elbow, ShadowModelConfig.from_dict(settings["shadow"]), log_dir=log
+    )
+    for index in range(12):
+        shadow.push(index / 20, [1.2])
+    shadow.log.close_files()
+    writer, _, _, _ = SessionWriter.reopen(log, elbow.nv)
+    writer.close_files()
+    assert (log / RECOVERY).exists()
+    frames = tmp_path / "continuation.jsonl"
+    frames.write_text("")
+    settings["shadow"]["window"] = 9
+    config.write_text(json.dumps(settings))
+    before = {p.name: p.read_bytes() for p in log.iterdir() if p.is_file()}
+    args = [
+        "--config",
+        str(config),
+        "--frames",
+        str(frames),
+        "--log-dir",
+        str(log),
+        "--resume",
+    ]
+    with pytest.raises(SystemExit):
+        main(args)
+    assert before == {p.name: p.read_bytes() for p in log.iterdir() if p.is_file()}
+    settings["shadow"]["window"] = 5
+    config.write_text(json.dumps(settings))
+    main(args)
+    assert len(read_session(log).input_time) == 12
+    assert not (log / RECOVERY).exists()

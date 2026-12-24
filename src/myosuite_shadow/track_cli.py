@@ -3,31 +3,44 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 from contextlib import ExitStack, nullcontext
 from pathlib import Path
+from typing import Any, Protocol
 
-import mujoco
-
-from myosuite_shadow.acquisition import AcquisitionConfig, TrackedSession
-from myosuite_shadow.ik import IKConfig, Keypoint, KeypointIK
+from myosuite_shadow.acquisition import TrackedSession
 from myosuite_shadow.live import LiveShadowModel
-from myosuite_shadow.log import RECORD
+from myosuite_shadow.log import SessionWriter
 from myosuite_shadow.pipeline import ShadowModel, ShadowModelConfig
 from myosuite_shadow.tracking import (
     ClockMapping,
     QuestClockSynchronizer,
     QuestDecoder,
-    Registration,
     UdpSource,
     read_frames,
 )
+from myosuite_shadow.tracking_config import TrackingSetup, load_tracking_setup
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Run with an explicit subject model, landmark map, clock and registration."""
-    parser = argparse.ArgumentParser(description=__doc__)
+class CaptureGuard(Protocol):
+    """Requirements that a caller places on a capture, such as an experiment runner.
+
+    ``identity`` is a JSON object stored as ``capture_guard`` in the session
+    metadata. A guarded session can only be resumed with an equal identity.
+    """
+
+    identity: dict[str, Any]
+
+    def check(self, args: argparse.Namespace, setup: TrackingSetup) -> dict[str, Any]:
+        """Return metadata to record; raise ``ValueError`` to refuse the capture."""
+
+    def bind(self, log_dir: Path) -> None:
+        """Called once, after all checks and before the session opens."""
+
+
+def build_parser(**kwargs: Any) -> argparse.ArgumentParser:
+    """Tracking arguments, also usable through ``parents=`` with ``add_help=False``."""
+    parser = argparse.ArgumentParser(description=__doc__, **kwargs)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--log-dir", type=Path, required=True)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -46,7 +59,21 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="resume this session with fresh registration",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run with an explicit subject model, landmark map, clock and registration."""
+    parser = build_parser()
+    run(parser.parse_args(argv), parser)
+
+
+def run(
+    args: argparse.Namespace,
+    parser: argparse.ArgumentParser,
+    guard: CaptureGuard | None = None,
+) -> None:
+    """Capture or reprocess frames; ``guard`` can refuse, annotate and bind it."""
     if args.max_frames is not None and args.max_frames < 1:
         parser.error("--max-frames must be positive")
     if args.frames is not None:
@@ -57,31 +84,17 @@ def main(argv: list[str] | None = None) -> None:
             and args.frames.samefile(tracking_output)
         ):
             parser.error("--frames must differ from the session tracking.jsonl output")
-    settings = json.loads(args.config.read_text(encoding="utf-8-sig"))
-    model_path = Path(settings["model"])
-    if not model_path.is_absolute():
-        model_path = args.config.parent / model_path
-    model = (
-        mujoco.MjModel.from_binary_path(str(model_path))
-        if model_path.suffix.lower() == ".mjb"
-        else mujoco.MjModel.from_xml_path(str(model_path))
-    )
-    ik_values = dict(settings.get("ik", {}))
-    if "required_keypoints" in ik_values:
-        ik_values["required_keypoints"] = tuple(ik_values["required_keypoints"])
-    ik = KeypointIK(
-        model, [Keypoint(**p) for p in settings["keypoints"]], IKConfig(**ik_values)
-    )
-    registration = (
-        Registration(**settings["registration"]) if "registration" in settings else None
-    )
-    if registration is not None and registration.target_frame != "model_world":
-        raise ValueError("acquisition registration must target model_world")
-    policy = AcquisitionConfig(**settings.get("acquisition", {}))
-    if policy.load_site is not None:
-        model.site(policy.load_site)
+    setup = load_tracking_setup(args.config, offline=args.frames is not None)
+    settings, model, ik = setup.settings, setup.model, setup.ik
+    registration, policy = setup.registration, setup.acquisition
+    metadata = dict(settings.get("metadata", {}))
+    if guard is not None:
+        try:
+            metadata.update(guard.check(args, setup))
+        except ValueError as error:
+            parser.error(str(error))
+        metadata["capture_guard"] = guard.identity
     if args.frames is not None:
-        policy = dataclasses.replace(policy, check_wallclock=False)
         decoder = None
     else:
         quest = settings["quest"]
@@ -89,18 +102,29 @@ def main(argv: list[str] | None = None) -> None:
             ClockMapping(**quest["clock"]),
             expected_source_id=quest.get("source_id"),
             expected_person_id=quest.get("person_id"),
+            expected_joint_set=quest.get("joint_set"),
         )
     if args.resume:
-        recorded_meta = json.loads((args.log_dir / RECORD).read_text(encoding="utf-8"))
+        recorded = SessionWriter.read_record(args.log_dir)
+        expected_guard = recorded.get("metadata", {}).get("capture_guard")
+        if expected_guard != (None if guard is None else guard.identity):
+            parser.error(
+                "resume needs the capture guard of the original session: "
+                + json.dumps(expected_guard)
+            )
         if "shadow" in settings:
             with ShadowModel(
                 model, ShadowModelConfig.from_dict(settings["shadow"])
             ) as candidate:
                 expected = candidate.config
-            if expected != ShadowModelConfig.from_dict(recorded_meta["config"]):
+            if expected != ShadowModelConfig.from_dict(recorded["config"]):
                 parser.error(
                     "resume settings must match the recorded shadow configuration"
                 )
+    if guard is not None:
+        if not args.resume and (args.log_dir / "record.json").exists():
+            parser.error("session exists; use --resume")
+        guard.bind(args.log_dir)
     with ExitStack() as stack:
         clock_client = None
         if args.frames is None and quest.get("clock_host"):
@@ -128,7 +152,7 @@ def main(argv: list[str] | None = None) -> None:
                 ShadowModelConfig.from_dict(settings.get("shadow", {})),
                 log_dir=args.log_dir,
                 metadata={
-                    **settings.get("metadata", {}),
+                    **metadata,
                     "tracking_config": settings,
                     "acquisition_mode": "offline_reprocess" if args.frames else "live",
                 },
