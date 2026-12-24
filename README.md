@@ -198,6 +198,8 @@ intervals. See [validation_study.md](docs/validation_study.md) for the evidence
 needed to support claims about people.
 
 Run the [acquisition preflight](docs/preflight.md) before a session.
+Study definitions and trial results are handled by the separate package
+`myosuite_shadow_studies`; see [reusable studies](docs/reusable_studies.md).
 Preserve recordings with the [recording regression workflow](docs/recording_regression.md)
 and compare held-out force, dynamometer or EMG exports using
 [independent references](docs/independent_references.md). These tools retain
