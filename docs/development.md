@@ -1,6 +1,6 @@
 # Installing and developing study support
 
-The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the MyoSuite `dev` commit [`9e80ef3d688d36d9607dc265bb7c16c39c0ff66d`](https://github.com/MyoHub/myosuite/commit/9e80ef3d688d36d9607dc265bb7c16c39c0ff66d). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the MyoSuite `dev` commit [`f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f`](https://github.com/MyoHub/myosuite/commit/f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
@@ -44,7 +44,7 @@ model package after synchronizing the frozen environment:
 
 ```bash
 git clone https://github.com/MyoHub/myosuite.git ../myosuite
-git -C ../myosuite checkout 9e80ef3d688d36d9607dc265bb7c16c39c0ff66d
+git -C ../myosuite checkout f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f
 uv pip install --no-deps --editable ../myosuite
 uv run --no-sync python -m pytest
 ```
@@ -80,7 +80,7 @@ that remote CI has passed.
 
 ## Local verification baseline
 
-Shadow's combined local suite passed **522 tests** (Linux, Python 3.12, 2026-12-24), with Ruff lint/format and
+Shadow's combined local suite passed **524 tests** (Linux, Python 3.12, 2026-12-24), with Ruff lint/format and
 `uv lock --check` passing. The publication audit found no credentials, generated
 binaries, participant recordings or model weights among the candidate shadow
 changes.
