@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 import mujoco
 import numpy as np
-from myosuite.biomechanics.observability import independent_dofs
 
+from myosuite_shadow.biomechanics.observability import independent_dofs
 from myosuite_shadow.ik import Keypoint
 
 

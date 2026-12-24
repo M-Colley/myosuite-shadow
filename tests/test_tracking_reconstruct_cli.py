@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from myosuite.biomechanics.camera import PinholeCamera
 
+from myosuite_shadow.biomechanics.camera import PinholeCamera
 from myosuite_shadow.tracking import Pose2D, read_frames
 
 SCRIPT = (

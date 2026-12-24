@@ -1,6 +1,6 @@
-"""Study-facing imports of MyoSuite's reusable participant calibration math.
+"""Study-facing imports of the reusable participant calibration math.
 
-Model calculations live in ``myosuite.biomechanics.calibration``. Session
+Model calculations live in ``myosuite_shadow.biomechanics.calibration``. Session
 records should store the returned calibration object's ``record()``.
 """
 
@@ -11,7 +11,9 @@ from typing import Any
 
 import mujoco
 import numpy as np
-from myosuite.biomechanics.calibration import (
+
+from myosuite_shadow._myo_sim import require_myo_sim
+from myosuite_shadow.biomechanics.calibration import (
     FatigueFit,
     SegmentLengthMeasurement,
     StrengthCalibration,
@@ -21,26 +23,24 @@ from myosuite.biomechanics.calibration import (
     fit_fatigue_parameters,
     posture_at,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     fatigue_params as _fatigue_params,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     fit_strength_from_mvcs as _fit_strength_from_mvcs,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     max_joint_torque as _max_joint_torque,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     scale_body_mass as _scale_body_mass,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     scale_strength as _scale_strength,
 )
-from myosuite.biomechanics.calibration import (
+from myosuite_shadow.biomechanics.calibration import (
     strength_from_mvc as _strength_from_mvc,
 )
-
-from myosuite_shadow._myo_sim import require_myo_sim
 from myosuite_shadow.pipeline import _check_installed_dgf
 
 

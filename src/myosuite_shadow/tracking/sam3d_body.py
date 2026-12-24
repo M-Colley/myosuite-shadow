@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from myosuite.biomechanics.camera import PinholeCamera
+
+from myosuite_shadow.biomechanics.camera import PinholeCamera
 
 from .frames import TrackerFrame, _clean_json, _finite, _vectors
 

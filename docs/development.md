@@ -1,6 +1,6 @@
 # Installing and developing study support
 
-The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the published MyoSuite source commit [`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f) on `codex/study-observability-runtime`. Specifically, that MyoSuite commit provides the `myosuite.biomechanics.calibration`, `external_loads`, `streaming_kinematics`, `camera`, and `observability` interfaces, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the MyoSuite `dev` commit [`9e80ef3d688d36d9607dc265bb7c16c39c0ff66d`](https://github.com/MyoHub/myosuite/commit/9e80ef3d688d36d9607dc265bb7c16c39c0ff66d). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
@@ -27,24 +27,26 @@ acquisition and `myosuite-shadow-validate` evaluates independent probes.
 
 ## Optional editable MyoSuite development
 
-Keep model math in MyoSuite and acquisition, study protocols and logs in shadow.
+Realtime model calculations live in `myosuite_shadow.biomechanics`, acquisition and
+logs in the rest of `myosuite_shadow`, and study protocols in
+`myosuite_shadow_studies`. Offline analyses such as static optimization stay in
+MyoSuite.
 An optional sibling checkout can use this layout:
 
 ```text
 parent/
   myosuite-shadow/
-  myosuite-study-support/
+  myosuite/
 ```
 
 Start that checkout from the pinned commit, then override only the installed
 model package after synchronizing the frozen environment:
 
 ```bash
-git clone https://github.com/MyoHub/myosuite.git ../myosuite-study-support
-git -C ../myosuite-study-support checkout 87c1896b12b99683aecc83d6aab00cc66243a50f
-uv pip install --no-deps --editable ../myosuite-study-support
+git clone https://github.com/MyoHub/myosuite.git ../myosuite
+git -C ../myosuite checkout 9e80ef3d688d36d9607dc265bb7c16c39c0ff66d
+uv pip install --no-deps --editable ../myosuite
 uv run --no-sync python -m pytest
-uv run --no-sync python -m pytest ../myosuite-study-support/myosuite/tests/test_subject_calibration.py ../myosuite-study-support/myosuite/tests/test_streaming_kinematics.py ../myosuite-study-support/myosuite/tests/test_camera_reconstruction.py ../myosuite-study-support/myosuite/tests/test_landmark_observability.py
 ```
 
 Use `uv run --no-sync` while editing. The next `uv sync` restores the published
@@ -67,33 +69,24 @@ step imports both h5py and pylsl, so missing native libraries cannot silently
 reduce the all-extras test coverage. HDF5 provisioning does not depend on APT
 mirrors, and the Linux setup step has a bounded duration.
 
-The Checks workflow has defaults for the published repository and exact commit;
-no Actions variables are required for the normal pinned build. It installs with
-`uv sync --frozen --extra test`, verifies the installed MyoSuite commit, and
-checks out the same core commit separately to supply its regression tests.
-It tests required interfaces, shadow and the targeted model regressions.
+The Checks workflow installs with `uv sync --frozen --extra test` and checks that
+the installed MyoSuite commit is the one pinned in `pyproject.toml`. It then tests
+the required interfaces and this package.
 
-Optional `MYOSUITE_REPOSITORY`/`MYOSUITE_REF` Actions variables or
-`workflow_dispatch` inputs can select another prerequisite for an update, but
-they must match the source pin and lock. Changing only the workflow reference
-does not replace the package installed from the lock; the revision check catches
-a mismatch. Use a full 40-character commit SHA.
-
-To update MyoSuite, publish and review the core commit, update shadow's Git
-dependency and CI default together, regenerate `uv.lock`, and verify the frozen
-installation. Once the interfaces ship in an official release, replace the Git
-pin with that release and regenerate the lock. Local results below do not imply
+To update MyoSuite, change the commit in `pyproject.toml`, regenerate `uv.lock` and
+run the tests. A MyoSuite release that contains the pinned `dev` state can replace
+the Git pin. Local results below do not imply
 that remote CI has passed.
 
 ## Local verification baseline
 
-Shadow's combined local suite passed **370 tests** (Linux, Python 3.12, 2026-12-24), with Ruff lint/format and
+Shadow's combined local suite passed **522 tests** (Linux, Python 3.12, 2026-12-24), with Ruff lint/format and
 `uv lock --check` passing. The publication audit found no credentials, generated
 binaries, participant recordings or model weights among the candidate shadow
-changes. Full and targeted MyoSuite pre-commit hooks passed before the core commit
-was pushed.
+changes.
 
-The combined MyoSuite checks on Windows, Python 3.12.7, MuJoCo 3.17.0 and NumPy
+Before the realtime modules moved from MyoSuite to this package, the combined
+MyoSuite checks on Windows, Python 3.12.7, MuJoCo 3.17.0 and NumPy
 2.5.4 produced **372 passed, 4 expected failures and 5 failures**, including the
 54 study-support tests. The five failures are four parity mismatches and a
 registry check requiring unavailable KIT clips 971/972. All five were reproduced

@@ -179,8 +179,8 @@ must be reviewed rather than switching automatically to instance zero.
   at each landmark. Relative monocular depth, ray distance and an uncalibrated
   pointmap are different quantities and must not be passed as metric Z depth.
 
-Reusable `PinholeCamera`, `triangulate_point` and `lift_depth` live in MyoSuite's
-`myosuite.biomechanics.camera`. Pixels must be undistorted with the matching
+Reusable `PinholeCamera`, `triangulate_point` and `lift_depth` live in
+`myosuite_shadow.biomechanics.camera`. Pixels must be undistorted with the matching
 intrinsics; crops/resizing require updated intrinsics. Calibration translations
 are metres. Register the resulting `camera_world` observations to the subject
 model before IK. Both reconstruction paths are source-level pose estimates and

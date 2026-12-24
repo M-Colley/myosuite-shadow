@@ -2,6 +2,13 @@
 
 ## 0.3.0 (unreleased)
 
+- **Realtime model code moved here.** `myosuite_shadow.biomechanics` now holds
+  `streaming_kinematics`, `calibration`, `external_loads`, `camera` and
+  `observability`, which came from the MyoSuite branch
+  `codex/study-observability-runtime`. Import them from
+  `myosuite_shadow.biomechanics` instead of `myosuite.biomechanics`.
+  `StreamingKinematics` now rejects nonfinite timestamps.
+
 - **Reusable studies.** The separate package `myosuite_shadow_studies` holds frozen
   study definitions, durable trial journals, trial analysis and a local result
   catalog. `myosuite-shadow-studies track` binds a capture to a study run. The
@@ -26,17 +33,15 @@
   Reports model/configuration hashes, resolved settings, registration, declared
   calibrations and optional measured Quest clock continuity before acquisition.
 
-Pins the published MyoSuite source commit
-[`87c1896b12b99683aecc83d6aab00cc66243a50f`](https://github.com/MyoHub/myosuite/commit/87c1896b12b99683aecc83d6aab00cc66243a50f),
-with optional editable development described in [development.md](docs/development.md).
-Reusable model calculations live in `myosuite.biomechanics`; shadow owns
-acquisition and study orchestration. This remains alpha software, not an official
-MyoSuite release or a completed participant validation.
+Pins the MyoSuite `dev` commit
+[`9e80ef3d688d36d9607dc265bb7c16c39c0ff66d`](https://github.com/MyoHub/myosuite/commit/9e80ef3d688d36d9607dc265bb7c16c39c0ff66d).
+This remains alpha software, not an official MyoSuite release or a completed
+participant validation.
 
 - **No GPL dependency.** `repeated_measures_correlation` no longer needs
   `pingouin` (GPL-3.0). It uses `numpy` and `scipy` and returns the same `r`,
   `dof` and `pval`. `ci_low` and `ci_high` are no longer rounded to 2 decimals.
-- **MyoSuite calibration fixes.** The source pin includes corrected endurance
+- **Calibration fixes.** Includes corrected endurance
   censoring at `max_time` and rejects stateless muscle control clamps that would
   make capped MVC torque predictions incorrect.
 - **Participant acquisition.** Canonical metric 3D frames retain source/person

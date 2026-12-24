@@ -5,8 +5,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from myosuite.biomechanics.camera import PinholeCamera
 
+from myosuite_shadow.biomechanics.camera import PinholeCamera
 from myosuite_shadow.tracking import (
     SAPIENS2_JOINT_NAMES,
     Pose2D,

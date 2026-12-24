@@ -11,10 +11,10 @@ from myosuite.biomechanics.static_optimization import (
     StaticOptimizationConfig,
     StaticOptimizer,
 )
-from myosuite.biomechanics.streaming_kinematics import StreamingKinematics
 from myosuite.core.muscle_conditions import CumulativeFatigue
 
 from myosuite_shadow import ShadowModel, ShadowModelConfig
+from myosuite_shadow.biomechanics.streaming_kinematics import StreamingKinematics
 from myosuite_shadow.flags import Flag
 
 

@@ -1,8 +1,9 @@
 """Shadow model: live muscle estimates beside an experiment.
 
-Chains MyoSuite's live joint kinematics
-(:class:`~myosuite.biomechanics.streaming_kinematics.StreamingKinematics`), static
-optimization (:class:`~myosuite.biomechanics.static_optimization.StaticOptimizer`) and
+Chains live joint kinematics
+(:class:`~myosuite_shadow.biomechanics.streaming_kinematics.StreamingKinematics`),
+MyoSuite's static optimization
+(:class:`~myosuite.biomechanics.static_optimization.StaticOptimizer`) and
 3CC-r fatigue (:class:`~myo_sim.physics.fatigue.CumulativeFatigue`)::
 
     meta = {"participant": "P07"}
@@ -43,15 +44,15 @@ from myosuite.biomechanics.static_optimization import (
     StaticOptimizationResult,
     StaticOptimizer,
 )
-from myosuite.biomechanics.streaming_kinematics import (
-    KinematicState,
-    StreamingKinematics,
-)
 
 from myosuite_shadow._myo_sim import (
     GH_SOCKET_PREFIXES,
     GIRDLE_SPRING_PREFIXES,
     require_myo_sim,
+)
+from myosuite_shadow.biomechanics.streaming_kinematics import (
+    KinematicState,
+    StreamingKinematics,
 )
 from myosuite_shadow.clock import now
 from myosuite_shadow.flags import Flag

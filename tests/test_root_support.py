@@ -52,6 +52,9 @@ def candidate(model, *, muscle=0.25, motor=0.0, root=(0.0,) * 6):
         status=np.asarray("solved"),
         contact_force=np.zeros((model.nbody, 3)),
         contact_qfrc=np.zeros(model.nv),
+        iterations=np.asarray(1),
+        primal_residual=np.asarray(0.0),
+        dual_residual=np.asarray(0.0),
     )
 
 

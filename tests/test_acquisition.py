@@ -487,7 +487,7 @@ def test_fidelity_fallback_cannot_enter_a_high_fidelity_protocol(setup):
 def test_resumed_time_ordering_optional_inferred_landmarks_and_held_mass_parity(
     setup,
 ):
-    from myosuite.biomechanics.external_loads import held_mass_qfrc
+    from myosuite_shadow.biomechanics.external_loads import held_mass_qfrc
 
     model, solver, live, points = setup
     live.shadow._last_pose = 1.05
