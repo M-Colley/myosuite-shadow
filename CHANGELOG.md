@@ -2,6 +2,11 @@
 
 ## 0.3.0 (unreleased)
 
+- **Reusable studies.** The separate package `myosuite_shadow_studies` holds frozen
+  study definitions, durable trial journals, trial analysis and a local result
+  catalog. `myosuite-shadow-studies track` binds a capture to a study run. The
+  functional package does not import it; a test enforces this.
+
 - **Renamed module.** `myosuite_shadow.study` is now `myosuite_shadow.probes`: it
   compares MVC probes with the model and holds no study protocol. The command
   `myosuite-shadow-validate` is unchanged.

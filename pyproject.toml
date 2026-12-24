@@ -57,6 +57,7 @@ myosuite-shadow-validate = "myosuite_shadow.probes:main"
 myosuite-shadow-preflight = "myosuite_shadow.preflight:main"
 myosuite-shadow-recordings = "myosuite_shadow.recordings_cli:main"
 myosuite-shadow-body = "myosuite_shadow.body_cli:main"
+myosuite-shadow-studies = "myosuite_shadow_studies.cli:main"
 
 [tool.hatch.version]
 path = "src/myosuite_shadow/__init__.py"
@@ -65,7 +66,7 @@ path = "src/myosuite_shadow/__init__.py"
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/myosuite_shadow"]
+packages = ["src/myosuite_shadow", "src/myosuite_shadow_studies"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -79,7 +80,7 @@ line-length = 88
 select = ["E", "F", "I", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["myosuite_shadow"]
+known-first-party = ["myosuite_shadow", "myosuite_shadow_studies"]
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/myosuite_shadow/__init__.py" }]
