@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from myosuite_shadow.flags import Flag
 from myosuite_shadow.references import (
     ReferenceStream,
     align_reference,
@@ -73,6 +74,17 @@ def test_calibrated_csv_clock_holdout_gaps_and_units(tmp_path):
         independent=True,
     )
     assert comparison["paired"] == 3 and comparison["rmse"] == 0
+    session.flags[1] = int(Flag.ROOT_RESIDUAL)
+    flagged = compare_reference(
+        stream,
+        session,
+        channel="elbow",
+        prediction="tau_0",
+        max_gap_s=0.3,
+        independent=True,
+    )
+    assert flagged["paired"] == 2 and flagged["predicted"][1] is None
+    session.flags[1] = 0
     with pytest.raises(ValueError, match="independent"):
         compare_reference(
             stream,

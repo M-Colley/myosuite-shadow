@@ -293,7 +293,8 @@ def study_report(journal_path: str | Path) -> dict[str, Any]:
                         str(int(flag)): int(
                             ((session.flags[observed] & flag) != 0).sum()
                         )
-                        for flag in (1, 2, 4, 8, 16, 32, 64, 128, 256)
+                        for flag in Flag
+                        if flag
                     },
                 },
                 "outcomes": outcomes,

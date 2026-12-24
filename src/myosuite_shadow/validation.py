@@ -252,6 +252,7 @@ def mvc_capacity(
         | Flag.IK_RESIDUAL
         | Flag.GLITCH
         | Flag.NOT_SOLVED
+        | Flag.ROOT_RESIDUAL
     ),
 ) -> np.ndarray:
     """Predict signed maximal joint torque at independent MVC probe postures.

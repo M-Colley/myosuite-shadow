@@ -66,6 +66,7 @@ def validate_probes(session_dir: str | Path, probes: str | Path) -> dict[str, An
         | Flag.GLITCH
         | Flag.NOT_SOLVED
         | Flag.INFERRED
+        | Flag.ROOT_RESIDUAL
     )
     predictions = np.full(len(parsed_rows), np.nan)
     batches: dict[tuple[str, float], list[int]] = {}

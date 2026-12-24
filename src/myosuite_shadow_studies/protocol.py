@@ -173,7 +173,7 @@ class StudyDefinition:
             "max_rejected_fraction": _number(
                 quality.get("max_rejected_fraction", 0.1), "max_rejected_fraction"
             ),
-            "reject_flags": quality.get("reject_flags", 511),
+            "reject_flags": quality.get("reject_flags", 1023),
             "require_tracking": quality.get("require_tracking", True),
         }
         quality = normalized["quality"]
