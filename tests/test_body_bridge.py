@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import dataclasses
 import json
 import time
@@ -196,13 +197,23 @@ def test_live_body_loopback_reaches_estimates_and_stales(tmp_path, elbow):
         try:
             await server.start(port=0)
             producer = asyncio.create_task(
-                synthetic_stream(setup.config_path, server.uri, 3.5)
+                synthetic_stream(setup.config_path, server.uri, 30)
             )
-            states = []
+            # Clock warmup takes longer when the round trips are slow. Stream until
+            # estimates have been live for a second, or for 30 seconds at most.
+            states, live_since = [], None
             while not producer.done():
                 states.append(server.state())
+                if states[-1]["quality"]["status"] == "running":
+                    live_since = live_since or time.monotonic()
+                if live_since and time.monotonic() - live_since > 1:
+                    producer.cancel()
+                    break
                 await asyncio.sleep(0.04)
-            await producer
+            with contextlib.suppress(asyncio.CancelledError):
+                await producer
+            # The last estimate must be stale once it is older than max_age_s.
+            await asyncio.sleep(setup.acquisition.max_age_s + 0.05)
             fresh = [s for s in states if s["quality"]["status"] == "running"]
             assert fresh, [
                 (s["quality"]["status"], s["quality"]["reason"]) for s in states[-10:]
