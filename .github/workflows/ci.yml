@@ -31,7 +31,7 @@ jobs:
           version: "0.13.15"
       - run: uv python install ${{ matrix.python }}
       # h5py (a MyoSuite dependency) has no Python 3.15 wheels yet, so it builds
-      # from source against the HDF5 library. osqp, daqp, mink and zstandard also
+      # from source against the HDF5 library. daqp, mink and zstandard also
       # build from source on 3.15, with the runners' compilers.
       - name: HDF5 for h5py (Linux, Python 3.15)
         if: runner.os == 'Linux' && matrix.python == '3.15'
@@ -82,10 +82,10 @@ jobs:
           uv run --no-sync python -c
           "import pathlib;
           from myosuite_shadow._myo_sim import require_myo_sim;
-          from myosuite_shadow.log import package_provenance;
+          from importlib.metadata import version;
           require_myo_sim();
-          commit = package_provenance(('myosuite',))['myosuite']['commit'];
-          assert commit and 'myosuite.git@' + commit in pathlib.Path('pyproject.toml').read_text(encoding='utf-8')"
+          pin = 'myosuite==' + version('myosuite');
+          assert pin in pathlib.Path('pyproject.toml').read_text(encoding='utf-8'), pin"
       - run: uv run --no-sync python -m pytest
       - name: Installed study command is available
         run: uv run --no-sync myosuite-shadow-studies --help

@@ -1,6 +1,6 @@
 # Installing and developing study support
 
-The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and the MyoSuite `dev` commit [`f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f`](https://github.com/MyoHub/myosuite/commit/f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and [MyoSuite 3.2.0](https://github.com/MyoHub/myosuite/releases/tag/v3.2.0). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
@@ -16,7 +16,8 @@ uv run --no-sync python -m ruff format --check src tests benchmarks examples
 
 For study use without test tools, select `--extra all` instead. Standard package
 metadata also supports `python -m pip install ".[all]"`: it resolves the same
-MyoSuite Git commit, but other dependencies are not frozen by that pip command.
+MyoSuite release, but MuJoCo 3 instead of the locked MuJoCo 4, because MyoSuite
+requires `mujoco<4`. Other dependencies are not frozen by that pip command.
 
 Archive the shadow revision, lockfile, prepared model, acquisition configuration
 and protocol. Session provenance records dependency/source commits and dirty
@@ -39,12 +40,12 @@ parent/
   myosuite/
 ```
 
-Start that checkout from the pinned commit, then override only the installed
+Start that checkout from the pinned release, then override only the installed
 model package after synchronizing the frozen environment:
 
 ```bash
 git clone https://github.com/MyoHub/myosuite.git ../myosuite
-git -C ../myosuite checkout f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f
+git -C ../myosuite checkout v3.2.0
 uv pip install --no-deps --editable ../myosuite
 uv run --no-sync python -m pytest
 ```
@@ -70,7 +71,7 @@ reduce the all-extras test coverage. HDF5 provisioning does not depend on APT
 mirrors, and the Linux setup step has a bounded duration.
 
 The Checks workflow installs with `uv sync --frozen --extra test` and checks that
-the installed MyoSuite commit is the one pinned in `pyproject.toml`. It then tests
+the installed MyoSuite release is the one pinned in `pyproject.toml`. It then tests
 the required interfaces and this package.
 
 To update MyoSuite, change the commit in `pyproject.toml`, regenerate `uv.lock` and

@@ -11,7 +11,6 @@ import mujoco
 import numpy as np
 import pytest
 from myosuite.biomechanics.inverse_dynamics import clip_kinematics
-from myosuite.tests.support.joint_couplings import joint_equality_residuals
 
 from myosuite_shadow.biomechanics.streaming_kinematics import StreamingKinematics
 
@@ -119,13 +118,27 @@ def test_cubic_motion_is_recovered_exactly_on_jittered_dropped_frames(
         np.testing.assert_allclose(s.qacc, qacc[i], atol=1e-5)
 
 
+def _coupling_residuals(
+    model: mujoco.MjModel, qpos: np.ndarray, qvel: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """MuJoCo's position and velocity residuals of the active joint equalities."""
+    data = mujoco.MjData(model)
+    data.qpos[:], data.qvel[:] = qpos, qvel
+    mujoco.mj_forward(model, data)
+    kind = data.efc_type[: data.nefc]
+    rows = np.flatnonzero(kind == mujoco.mjtConstraint.mjCNSTR_EQUALITY)
+    rows = rows[model.eq_type[data.efc_id[rows]] == mujoco.mjtEq.mjEQ_JOINT]
+    return data.efc_pos[rows], data.efc_vel[rows]
+
+
 def test_estimates_lie_on_the_couplings(model: mujoco.MjModel) -> None:
     t = np.arange(0.0, 0.5, 1 / 90)
     qpos = _cubic_motion(t)[0]
     qpos[:, -1] += 0.05 * np.sin(9 * t)  # off the coupling
     stream = StreamingKinematics(model)
     for s in filter(None, (stream.push(ti, q) for ti, q in zip(t, qpos))):
-        pos_res, vel_res = joint_equality_residuals(model, s.qpos, s.qvel)
+        pos_res, vel_res = _coupling_residuals(model, s.qpos, s.qvel)
+        assert len(pos_res) > 0
         assert np.abs(pos_res).max() < 1e-12 and np.abs(vel_res).max() < 1e-12
 
 

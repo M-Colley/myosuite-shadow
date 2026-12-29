@@ -67,7 +67,7 @@ _PACKAGES = (
     "myosuite",
     "myo-sim",
     "mujoco",
-    "osqp",
+    "piqp",
     "numpy",
     "scipy",
     "pyxdf",
