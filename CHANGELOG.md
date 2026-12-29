@@ -38,8 +38,9 @@
   Reports model/configuration hashes, resolved settings, registration, declared
   calibrations and optional measured Quest clock continuity before acquisition.
 
-Pins the MyoSuite `dev` commit
-[`f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f`](https://github.com/MyoHub/myosuite/commit/f15e00039a106b6f5aaaa6d8ba0ae6e132eb2c7f).
+Requires MyoSuite 3.2.0 from PyPI instead of a `dev` commit. Its static
+optimization uses PIQP instead of OSQP, so estimates differ slightly from
+sessions recorded before; session logs record the PIQP version.
 This remains alpha software, not an official MyoSuite release or a completed
 participant validation.
 

@@ -50,7 +50,7 @@ def _selector(session: Session, outcome: dict) -> tuple[np.ndarray, dict]:
     contract["model_implementation"] = {
         name: {key: info.get(key) for key in ("version", "commit", "dirty")}
         for name, info in session.record.get("packages", {}).items()
-        if name in {"myosuite", "mujoco", "osqp"}
+        if name in {"myosuite", "mujoco", "osqp", "piqp"}
     }
     if selector.startswith(("tau_", "reserve_")):
         index = int(selector.rsplit("_", 1)[1])
