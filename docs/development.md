@@ -1,6 +1,6 @@
 # Installing and developing study support
 
-The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.1.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and [MyoSuite 3.2.0](https://github.com/MyoHub/myosuite/releases/tag/v3.2.0). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
+The runtime requires Python `>= 3.11`, MuJoCo `>= 3.16,<5` (`4.2.0` in `uv.lock` on Linux, Windows, and Apple Silicon macOS), `myo-sim >= 0.3.0`, and [MyoSuite 3.2.0](https://github.com/MyoHub/myosuite/releases/tag/v3.2.0). Specifically, MyoSuite provides inverse dynamics, static optimization, joint couplings and landmark definitions, and `myo-sim >= 0.3.0` provides the musculoskeletal models, spherical glenohumeral kinematics, and 3CC-r fatigue implementation. Software checks remain alpha-stage verification and require separate participant validation.
 
 ## Frozen installation and local checks
 
